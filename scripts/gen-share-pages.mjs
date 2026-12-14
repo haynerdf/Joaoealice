@@ -2,7 +2,7 @@
 // Usa só a chave PÚBLICA do Supabase. Uso: node scripts/gen-share-pages.mjs [--from-file mock.json]
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 
-const SITE = "https://haynerdf.github.io/Jo-o-e-Alice/";
+const SITE = "https://www.joaoealicekids.com.br/";
 const API = "https://wyfkfqeyrddxuzdftqsu.supabase.co";
 const KEY = "sb_publishable_AqVI7kt1pAKP5rB71R8GXg_t7QhhRgo";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

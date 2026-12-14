@@ -14,4 +14,4 @@ export const STORAGE_KEYS = {
 };
 
 // Endereço público do site (usado em links compartilhados e dados estruturados).
-export const SITE_URL = "https://haynerdf.github.io/Jo-o-e-Alice/";
+export const SITE_URL = "https://www.joaoealicekids.com.br/";

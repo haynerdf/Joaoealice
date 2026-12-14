@@ -244,7 +244,11 @@ async function sendPickup(payload) {
 
 function buildWhatsAppMessage(order, c, ship) {
   const where = ship.unit ? `Retirada na loja – ${ship.unit}` : "Retirada na loja";
-  const lines = order.items.map((i) => `• ${i.name} (ref ${i.ref || "-"})${i.size ? `, tam. ${i.size}` : ""}${i.color ? `, cor ${i.color}` : ""} – ${i.qty}x ${money(i.price)}`);
+  // O link da página do produto vem em seguida: o WhatsApp mostra a foto do produto na pré-visualização.
+  const lines = order.items.flatMap((i) => [
+    `• ${i.name} (ref ${i.ref || "-"})${i.size ? `, tam. ${i.size}` : ""}${i.color ? `, cor ${i.color}` : ""} – ${i.qty}x ${money(i.price)}`,
+    ...(/^[\w-]+$/.test(String(i.id ?? "")) ? [`  Foto: ${SITE_URL}p/${i.id}.html`] : []),
+  ]);
   const entrega = ship.code === "retirada"
     ? where
     : `${c.endereco}, ${c.numero}${c.complemento ? ` (${c.complemento})` : ""} – ${c.bairro}, ${c.cidade}/${c.uf} – CEP ${maskCEP(c.cep)}`;
@@ -256,6 +260,6 @@ function buildWhatsAppMessage(order, c, ship) {
     `*Total: ${money(order.total)}*`, "",
     `Cliente: ${c.nome} – ${c.whatsapp}`,
     `Entrega: ${entrega}`, "",
-    `Pedido feito pelo site: ${SITE_URL}`,
+    `Pedido feito pelo site: www.joaoealicekids.com.br`,
   ].join("\n");
 }

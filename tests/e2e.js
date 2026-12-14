@@ -188,7 +188,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   const mo=JSON.parse(calls.slice(m0).find(c=>c[0]==='create_order')[1]);
   t('pedido do móvel vai como retirada, com a unidade 104 Norte', mo.shipping.code==='retirada' && mo.shipping.unit.includes('104 Norte'));
   const mm=decodeURIComponent((await fx.getAttribute('#okWa','href')).split('text=')[1]);
-  t('mensagem: retirada na unidade, subtotal e link do site', mm.includes('Retirada na loja – ') && mm.includes('104 Norte') && mm.includes('Subtotal:') && mm.includes('Pedido feito pelo site: https://'));
+  t('mensagem: retirada na unidade, subtotal e link do site', mm.includes('Retirada na loja – ') && mm.includes('104 Norte') && mm.includes('Subtotal:') && mm.includes('Pedido feito pelo site: www.joaoealicekids.com.br') && mm.includes('Foto: https://www.joaoealicekids.com.br/p/'));
   // alternar manualmente para entrega mostra os campos de novo
   await pk.click('#okClose'); await pk.evaluate(()=>{});
 
