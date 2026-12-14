@@ -343,7 +343,7 @@ function renderTotals() {
   const sel = shipping.state.selected;
   const stale = sel && shipping.state.data && shipping.state.data.subtotal !== Math.round(sub * 100) / 100;
   $("#sumSub").textContent = money(sub);
-  $("#sumShip").textContent = sel && !stale ? (sel.price === 0 ? "Grátis" : money(sel.price)) : "—";
+  $("#sumShip").textContent = sel && !stale ? (sel.consult ? "A consultar" : sel.price === 0 ? "Grátis" : money(sel.price)) : "—";
   $("#sumTotal").textContent = money(sub + (sel && !stale ? sel.price : 0));
   $("#goCheckout").disabled = !cart.count();
 }

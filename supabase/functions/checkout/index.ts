@@ -1,12 +1,12 @@
-// Cadastro de cliente e criação de pedido — João e Alice Kids
+// Cadastro de cliente, criação de pedido e avaliações — João e Alice Kids
 // POST { action: "save",  payload, token? }                      -> { id, token, existing }
 // POST { action: "order", customerId, snapshot, items, shipping } -> { id, subtotal, shipping, total, items }
 // POST { action: "review", productId, nome, rating, comment }     -> { ok }  (fica pendente até a loja aprovar)
 //
-// Diferença para chamar o banco direto do navegador:
 //  1) o valor do frete NUNCA vem do navegador: é recotado aqui (função shipping-quote);
-//  2) limite de tentativas por IP (cadastro e pedido);
-//  3) as funções do banco só aceitam a chave de serviço, que fica apenas no servidor.
+//  2) limite de tentativas por IP;
+//  3) as funções do banco só aceitam a chave de serviço, que fica apenas no servidor;
+//  4) produtos "só retirada" (ex.: móveis) são recusados com frete (regra também no banco: create_order).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -82,24 +82,25 @@ Deno.serve(async (req) => {
       if (!cfg?.pickup_enabled) return out({ error: "A retirada na loja não está disponível no momento." }, 409);
       serverShipping = { code: "retirada", name: "Retirar na loja", price: 0, days: Number(cfg.handling_days), cep, estimated: false, source: "loja", unit: String(shipping?.unit ?? "").slice(0, 120) };
     } else {
-    // O frete considera o total por produto (somando tamanhos diferentes do mesmo item).
-    const qtyById = new Map<string, number>();
-    for (const i of items) qtyById.set(String(i.id), (qtyById.get(String(i.id)) ?? 0) + (parseInt(i.qty) || 1));
-    const quoteItems = [...qtyById].map(([id, qty]) => ({ id, qty }));
+      // O frete considera o total por produto (somando tamanhos/cores diferentes do mesmo item).
+      const qtyById = new Map<string, number>();
+      for (const i of items) qtyById.set(String(i.id), (qtyById.get(String(i.id)) ?? 0) + (parseInt(i.qty) || 1));
+      const quoteItems = [...qtyById].map(([id, qty]) => ({ id, qty }));
 
-    const qRes = await fetch(`${url}/functions/v1/shipping-quote`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ cep, items: quoteItems }),
-      signal: AbortSignal.timeout(12000),
-    });
-    const quote = await qRes.json().catch(() => null);
-    if (!qRes.ok || !quote?.options) return out({ error: quote?.error ?? "Não foi possível confirmar o frete agora. Tente novamente." }, 502);
+      const qRes = await fetch(`${url}/functions/v1/shipping-quote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ cep, items: quoteItems }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const quote = await qRes.json().catch(() => null);
+      if (!qRes.ok || !quote?.options) return out({ error: quote?.error ?? "Não foi possível confirmar o frete agora. Tente novamente." }, 502);
 
-    const opt = quote.options.find((o: any) => o.code === shipping.code);
-    if (!opt) return out({ error: "Essa forma de entrega não está disponível. Recalcule o frete e escolha de novo." }, 409);
+      const opt = quote.options.find((o: any) => o.code === shipping.code);
+      if (!opt) return out({ error: "Essa forma de entrega não está disponível. Recalcule o frete e escolha de novo." }, 409);
 
-    serverShipping = { code: opt.code, name: opt.name, price: opt.price, days: opt.days, cep, estimated: !!opt.estimated, source: quote.source };
+      // consult: entrega por motoboy — valor e prazo combinados pelo WhatsApp (o pedido vai com frete 0 e a marcação).
+      serverShipping = { code: opt.code, name: opt.name, price: opt.price, days: opt.days, cep, estimated: !!opt.estimated, consult: !!opt.consult, source: quote.source };
     }
     const { data, error } = await db.rpc("create_order", {
       p_customer: customerId ?? null, p_snapshot: snapshot ?? {}, p_items: items, p_shipping: serverShipping,

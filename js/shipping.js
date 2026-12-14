@@ -59,9 +59,14 @@ export const shipping = {
 };
 
 export const daysText = (o) =>
-  o.code === "retirada"
+  o.consult
+    ? "Valor e prazo conforme a localidade"
+    : o.code === "retirada"
     ? `Pronto para retirar em ${o.days} dia útil`
     : `Entrega em até ${o.days} ${o.days === 1 ? "dia útil" : "dias úteis"}`;
+
+/** Texto do valor do frete: "Consultar valor" (motoboy), "Grátis" ou o preço. */
+export const shipPriceText = (o) => (o.consult ? "Consultar valor" : o.price === 0 ? "Grátis" : money(o.price));
 
 /** Desenha o resultado do frete dentro de um container (e mantém atualizado). */
 export function mountShippingResult(container) {
@@ -78,7 +83,7 @@ function renderResult(s) {
   if (!s.data) return '<p class="muted">Digite o CEP para ver as opções de entrega.</p>';
   const a = s.data.address || {};
   const where = [a.logradouro, a.bairro, [a.localidade, a.uf].filter(Boolean).join(" - ")].filter(Boolean).join(", ");
-  const delivers = s.data.options.some((o) => o.code !== "retirada");
+  const delivers = s.data.options.some((o) => o.code !== "retirada" && !o.consult); // motoboy é a combinar: não entra no aviso de frete grátis
   const est = s.data.options.some((o) => o.estimated);
   return `
     ${where ? `<p class="muted">Entrega para: ${esc(where)}</p>` : ""}
@@ -88,7 +93,7 @@ function renderResult(s) {
         <li><label class="opt${s.selected?.code === o.code ? " on" : ""}">
           <input type="radio" name="ship-opt" value="${esc(o.code)}" ${s.selected?.code === o.code ? "checked" : ""}>
           <span class="otxt"><b>${esc(o.name)}</b><small>${esc(daysText(o))}</small></span>
-          <span class="oprice${o.price === 0 ? " free" : ""}">${o.price === 0 ? "Grátis" : money(o.price)}</span>
+          <span class="oprice${o.consult ? " consult" : o.price === 0 ? " free" : ""}">${shipPriceText(o)}</span>
         </label></li>`).join("")}
     </ul>
     ${delivers && s.data.missing_for_free > 0 ? `<p class="freehint">Faltam <b>${money(s.data.missing_for_free)}</b> em produtos para frete grátis.</p>` : ""}

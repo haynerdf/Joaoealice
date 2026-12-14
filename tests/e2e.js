@@ -17,7 +17,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   const local=cep.startsWith('770');
   const options=[{code:'retirada',name:'Retirar na loja',carrier:'Loja',price:0,days:1,free:true}];
   const free=sub>=200;
-  if(local) options.push({code:'motoboy',name:'Entrega local (motoboy)',carrier:'Loja',price:free?0:10,days:2,free:free||undefined});
+  if(local) options.push({code:'motoboy',name:'Entrega por motoboy',carrier:'Loja',price:0,days:0,consult:true});
   else options.push({code:'pac',name:'Correios PAC',carrier:'Correios',price:free?0:42.5,days:9,estimated:true,free:free||undefined},{code:'sedex',name:'Correios SEDEX',carrier:'Correios',price:60.5,days:5,estimated:true});
   return [200,{address:{cep,logradouro:'Quadra ASR NE 15',bairro:'Plano Diretor Norte',localidade:local?'Palmas':'São Paulo',uf:local?'TO':'SP'},address_unverified:false,subtotal:Math.round(sub*100)/100,free_min:200,missing_for_free:free?0:Math.round((200-sub)*100)/100,source:'estimativa',options}]; };
 
@@ -70,8 +70,8 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await pg.fill('#pdCep','7700620'); t('máscara CEP parcial', (await pg.inputValue('#pdCep'))==='77006-20');
   await pg.fill('#pdCep','77006200'); await pg.waitForSelector('#pdShip .opts');
   t('máscara CEP completa', (await pg.inputValue('#pdCep'))==='77006-200');
-  const opts=await pg.locator('#pdShip .otxt b').allTextContents(); t('frete local: retirada + motoboy', opts.join('|')==='Retirar na loja|Entrega local (motoboy)', opts.join('|'));
-  t('preço do motoboy R$ 10,00', (await pg.textContent('#pdShip .opts')).includes('R$') && (await pg.textContent('#pdShip .opts')).includes('10,00'));
+  const opts=await pg.locator('#pdShip .otxt b').allTextContents(); t('frete local: retirada + motoboy', opts.join('|')==='Retirar na loja|Entrega por motoboy', opts.join('|'));
+  t('motoboy: consultar valor, sem prazo', (await pg.textContent('#pdShip .opts')).includes('Consultar valor') && !(await pg.textContent('#pdShip .opts')).includes('dias úteis'));
   await pg.fill('#pdCep','00000000'); await pg.waitForSelector('#pdShip .formerr'); t('CEP inexistente mostra erro', (await pg.textContent('#pdShip .formerr')).includes('CEP não encontrado'));
   await pg.fill('#pdCep','12345'); await pg.press('#pdCep','Enter'); await pg.waitForSelector('#pdShip .formerr'); t('CEP incompleto mostra erro', (await pg.textContent('#pdShip .formerr')).includes('CEP inválido'));
   await pg.click('#pdAdd'); t('exige tamanho', await pg.isVisible('#pdErr'));
@@ -89,7 +89,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await pg.screenshot({path:'/tmp/jea-shot-s3_carrinho.png'});
   await pg.fill('#cartCep','77006200'); await pg.waitForSelector('#cartShip .opt:has-text("motoboy")');
   await pg.click('#cartShip .opt:has-text("motoboy")');
-  t('total = produtos + frete (grátis)', (await pg.textContent('#sumTotal')).replace(/\s/g,' ').includes('299,97') && (await pg.textContent('#sumShip'))==='Grátis', await pg.textContent('#sumTotal'));
+  t('total = produtos; frete do motoboy a consultar', (await pg.textContent('#sumTotal')).replace(/\s/g,' ').includes('299,97') && (await pg.textContent('#sumShip'))==='A consultar', await pg.textContent('#sumTotal'));
 
   // Checkout
   await pg.click('#goCheckout'); await pg.waitForSelector('#ckDlg[open]');
@@ -102,7 +102,6 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await pg.click('#ckSubmit'); t('CPF inválido bloqueia envio', (await pg.textContent('#ckErr')).includes('CPF inválido') && calls.filter(c=>c[0]==='save_customer').length===0);
   await pg.fill('[name=cpf]','529.982.247-25'); // CPF válido de teste
   await pg.screenshot({path:'/tmp/jea-shot-s4_checkout.png',fullPage:false});
-  globalThis.FORCE_PRICE=5; // servidor responde com frete diferente do exibido
   await pg.click('#ckSubmit'); await pg.waitForSelector('#okDlg[open]');
   const sc=calls.find(c=>c[0]==='save_customer'), co=calls.find(c=>c[0]==='create_order');
   t('cadastro enviado', !!sc && JSON.parse(sc[1]).payload.nome==='Maria Souza');
@@ -110,7 +109,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   const wa=await pg.getAttribute('#okWa','href'); const msg=decodeURIComponent(wa.split('text=')[1]);
   t('WhatsApp abre no número da loja', wa.startsWith('https://wa.me/5563999341818?text='));
   t('mensagem tem pedido, total, entrega e sem CPF', msg.includes('Pedido #1001') && msg.includes('Total: R$') && msg.includes('Entrega:') && !msg.includes('529'), msg.split('\n').slice(0,3).join(' / '));
-  t('avisa quando o servidor corrige o frete', (await pg.textContent('#okText')).includes('frete foi atualizado'));
+  t('motoboy: mensagem pede para consultar o frete', msg.includes('Entrega por motoboy): consultar valor') && msg.includes('frete a combinar') && !(await pg.textContent('#okText')).includes('frete foi atualizado'));
   await pg.screenshot({path:'/tmp/jea-shot-s5_ok.png'});
   await pg.click('#okClose'); t('carrinho esvaziou', (await pg.textContent('#cnt'))==='0');
   t('botão "Meus dados" aparece', await pg.isVisible('#meBtn'));

@@ -93,14 +93,15 @@ Deno.serve(async (req) => {
     // 1) Retirar na loja
     if (cfg.pickup_enabled) opts.push({ code: "retirada", name: "Retirar na loja", carrier: "Loja", price: 0, days: Number(cfg.handling_days), free: true });
 
-    // 2) Entrega local (somente na cidade da loja)
+    // 2) Entrega local (somente na cidade da loja): valor e prazo variam conforme a localidade,
+    //    então a equipe combina pelo WhatsApp ao finalizar (consult: true, sem preço nem prazo).
     const isLocal = !!addr && addr.uf === cfg.local_uf && norm(addr.localidade) === norm(cfg.local_city);
     if (isLocal) {
       const moto = weight <= 15 && sideMax <= 60;
       opts.push({
         code: moto ? "motoboy" : "entrega_local",
-        name: moto ? "Entrega local (motoboy)" : "Entrega local (carro)",
-        carrier: "Loja", price: Number(moto ? cfg.motoboy_price : cfg.car_price), days: days(Number(cfg.local_days)),
+        name: moto ? "Entrega por motoboy" : "Entrega local (carro)",
+        carrier: "Loja", price: 0, days: 0, consult: true,
       });
     }
 
@@ -163,9 +164,10 @@ Deno.serve(async (req) => {
     // 4) Frete grátis: subtotal mínimo ou faixa de CEP local
     for (const o of opts) {
       const localFree = isLocal && ["motoboy", "entrega_local"].includes(o.code) && inFreeRange;
-      if (o.price > 0 && (cfg.free_applies as string[]).includes(o.code) && (freeBySubtotal || localFree)) { o.price = 0; o.free = true; }
+      if (!o.consult && o.price > 0 && (cfg.free_applies as string[]).includes(o.code) && (freeBySubtotal || localFree)) { o.price = 0; o.free = true; }
     }
-    opts.sort((a, b) => a.price - b.price || a.days - b.days);
+    const rank = (o: any) => (o.code === "retirada" ? 0 : o.consult ? 1 : 2);
+    opts.sort((a, b) => rank(a) - rank(b) || a.price - b.price || a.days - b.days);
 
     return out({
       address: addr ?? { cep }, address_unverified: addr === undefined,

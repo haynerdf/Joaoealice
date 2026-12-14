@@ -215,7 +215,7 @@ async function onSubmit(e) {
     const msg = buildWhatsAppMessage(order, payload, shipping.state.selected);
     cart.clear();
     dlg.close();
-    const priceChanged = Math.abs(order.shipping - shipping.state.selected.price) > 0.009;
+    const priceChanged = !shipping.state.selected.consult && Math.abs(order.shipping - shipping.state.selected.price) > 0.009;
     const seller = chosenSeller();
     onDone({ order, priceChanged, sellerName: getSellers().length > 1 ? seller?.name : "", whatsUrl: `https://wa.me/${seller?.whats ?? ""}?text=${encodeURIComponent(msg)}`, existingWithoutToken: res.existing && !res.token });
   } catch (err) {
@@ -256,8 +256,10 @@ function buildWhatsAppMessage(order, c, ship) {
     `*Pedido #${order.id} – João e Alice Kids*`, "",
     ...lines, "",
     `Subtotal: ${money(order.subtotal)}`,
-    `Frete (${ship.name} – ${daysText(ship).toLowerCase()}): ${order.shipping === 0 ? "Grátis" : money(order.shipping)}`,
-    `*Total: ${money(order.total)}*`, "",
+    ship.consult
+      ? `Frete (${ship.name}): consultar valor – valor e prazo conforme a localidade`
+      : `Frete (${ship.name} – ${daysText(ship).toLowerCase()}): ${order.shipping === 0 ? "Grátis" : money(order.shipping)}`,
+    ship.consult ? `*Total: ${money(order.total)} + frete a combinar*` : `*Total: ${money(order.total)}*`, "",
     `Cliente: ${c.nome} – ${c.whatsapp}`,
     `Entrega: ${entrega}`, "",
     `Pedido feito pelo site: www.joaoealicekids.com.br`,

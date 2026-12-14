@@ -33,7 +33,7 @@ function draw() {
       <div>${esc(c.nome || "—")} · <small class="muted">${esc(c.cidade || "")}${c.uf ? "/" + esc(c.uf) : ""}</small>${c.vendedor ? ` · <small class="muted">Enviado para: <b>${esc(c.vendedor)}</b></small>` : ""}</div>
       <details><summary>Ver detalhes</summary>
         <ul>${(o.items ?? []).map((i) => `<li>${i.qty}× ${esc(i.name)}${i.size ? ` (tam. ${esc(i.size)})` : ""}${i.color ? ` (cor ${esc(i.color)})` : ""} — ${money(i.price)}</li>`).join("")}</ul>
-        <dl class="kv"><dt>Produtos</dt><dd>${money(o.subtotal)}</dd><dt>Entrega</dt><dd>${esc(sh.name || "—")} — ${Number(o.shipping_price) === 0 ? "Grátis" : money(o.shipping_price)}${sh.estimated ? " (estimado)" : ""}</dd>
+        <dl class="kv"><dt>Produtos</dt><dd>${money(o.subtotal)}</dd><dt>Entrega</dt><dd>${esc(sh.name || "—")} — ${sh.consult ? "a consultar" : Number(o.shipping_price) === 0 ? "Grátis" : money(o.shipping_price)}${sh.estimated ? " (estimado)" : ""}</dd>
           <dt>Endereço</dt><dd>${sh.code === "retirada" ? "Retirada na loja" : `${esc(c.endereco || "")}, ${esc(c.numero || "")}${c.complemento ? " (" + esc(c.complemento) + ")" : ""} – ${esc(c.bairro || "")}, ${esc(c.cidade || "")}/${esc(c.uf || "")} – ${esc(maskCEP(c.cep || ""))}`}</dd>
           <dt>Contato</dt><dd>${esc(c.whatsapp || "")} · ${esc(c.email || "")}</dd><dt>CPF</dt><dd>${esc(c.cpf_mask || "—")}</dd></dl>
       </details>
