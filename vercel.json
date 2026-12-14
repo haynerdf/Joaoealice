@@ -1,0 +1,10 @@
+{
+  "redirects": [
+    { "source": "/WhatsApp", "destination": "/whatsapp/", "permanent": true },
+    { "source": "/WhatsApp/", "destination": "/whatsapp/", "permanent": true },
+    { "source": "/Whatsapp", "destination": "/whatsapp/", "permanent": true },
+    { "source": "/Whatsapp/", "destination": "/whatsapp/", "permanent": true },
+    { "source": "/WHATSAPP", "destination": "/whatsapp/", "permanent": true },
+    { "source": "/WHATSAPP/", "destination": "/whatsapp/", "permanent": true }
+  ]
+}
