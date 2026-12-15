@@ -1,0 +1,216 @@
+// Lógica compartilhada: grava no banco um evento recebido da Evolution API
+// (webhook em tempo real, sincronização periódica ou simulador).
+// deno-lint-ignore-file no-explicit-any
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+
+const digits = (s: string) => (s ?? '').replace(/\D/g, '');
+const isPn = (j: string) => j.endsWith('@s.whatsapp.net') || j.endsWith('@c.us');
+const isLid = (j: string) => j.endsWith('@lid');
+
+// Busca a mídia em base64 quando o evento não a trouxe (usado pela sincronização)
+export type FetchBase64 = (msg: any) => Promise<{ base64: string; mimetype?: string } | null>;
+
+/** Telefone real e/ou identificador LID do cliente, a partir da chave da mensagem. */
+export function chatIds(key: any): { pn: string | null; lid: string | null; skip: boolean } {
+  const jids = [String(key?.remoteJid ?? ''), String(key?.remoteJidAlt ?? '')].filter(Boolean);
+  const main = jids[0] ?? '';
+  if (!main || main.endsWith('@g.us') || main.endsWith('@broadcast') || main.endsWith('@newsletter')) {
+    return { pn: null, lid: null, skip: true };
+  }
+  const pnJid = jids.find(isPn);
+  const lidJid = jids.find(isLid);
+  const pn = pnJid ? digits(pnJid.split('@')[0].split(':')[0]) : null;
+  const lid = lidJid ? digits(lidJid.split('@')[0].split(':')[0]) : null;
+  return { pn: pn || null, lid: lid || null, skip: !pn && !lid };
+}
+
+/** Desembrulha mensagens temporárias / visualização única / documento com legenda. */
+function unwrap(m: any): any {
+  let cur = m ?? {};
+  for (let i = 0; i < 4; i++) {
+    const inner = cur.ephemeralMessage?.message ?? cur.viewOnceMessage?.message ?? cur.viewOnceMessageV2?.message
+      ?? cur.viewOnceMessageV2Extension?.message ?? cur.editedMessage?.message;
+    if (!inner) break;
+    cur = { ...inner, base64: cur.base64 };
+  }
+  return cur;
+}
+
+const EXT: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'application/pdf': 'pdf',
+};
+
+async function findOrCreateContact(admin: SupabaseClient, pn: string | null, lid: string | null, pushName: string | null) {
+  const sel = 'id, name, phone, wa_lid';
+  let contact: any = null;
+  if (pn) contact = (await admin.from('contacts').select(sel).eq('phone', pn).maybeSingle()).data;
+  if (!contact && lid) {
+    contact = (await admin.from('contacts').select(sel).eq('wa_lid', lid).maybeSingle()).data
+      ?? (await admin.from('contacts').select(sel).eq('phone', lid).maybeSingle()).data;
+  }
+
+  if (!contact) {
+    const row = { phone: pn ?? lid!, wa_lid: lid, name: pushName || 'Cliente' };
+    const ins = await admin.from('contacts').insert(row).select(sel).single();
+    if (ins.error) {
+      // Outra requisição criou o mesmo contato ao mesmo tempo → reaproveita
+      if (ins.error.code !== '23505') throw ins.error;
+      contact = (await admin.from('contacts').select(sel).eq('phone', row.phone).maybeSingle()).data
+        ?? (lid ? (await admin.from('contacts').select(sel).eq('wa_lid', lid).maybeSingle()).data : null);
+      if (!contact) throw ins.error;
+    } else return ins.data;
+  }
+
+  const patch: Record<string, string> = {};
+  if (lid && !contact.wa_lid) patch.wa_lid = lid;
+  // Contato que só tinha o LID e agora revelou o telefone real
+  if (pn && contact.phone !== pn && contact.wa_lid && contact.phone === contact.wa_lid) patch.phone = pn;
+  if (pushName && (contact.name === 'Cliente' || /^\d+$/.test(contact.name ?? ''))) patch.name = pushName;
+  if (Object.keys(patch).length) {
+    const { error } = await admin.from('contacts').update(patch).eq('id', contact.id);
+    if (error && patch.phone) { delete patch.phone; if (Object.keys(patch).length) await admin.from('contacts').update(patch).eq('id', contact.id); }
+  }
+  return contact;
+}
+
+export async function ingestEvolutionEvent(
+  admin: SupabaseClient, instanceId: string, body: any, opts: { fetchBase64?: FetchBase64; source?: string } = {},
+) {
+  const event = String(body?.event ?? '').toLowerCase().replace(/_/g, '.');
+  const first = Array.isArray(body?.data) ? body.data[0] : body?.data;
+  const ts = Number(first?.messageTimestamp ?? 0);
+  if (opts.source !== 'sync') {
+    // Diagnóstico (sem conteúdo das mensagens)
+    console.log(JSON.stringify({
+      diag: 'evo', event, instanceId,
+      fromMe: first?.key?.fromMe ?? first?.fromMe ?? null,
+      jidType: String(first?.key?.remoteJid ?? first?.remoteJid ?? '').split('@')[1] ?? null,
+      altType: String(first?.key?.remoteJidAlt ?? '').split('@')[1] ?? null,
+      status: first?.status ?? first?.state ?? null,
+      msgType: first?.messageType ?? null,
+      latencyMs: ts > 0 ? Date.now() - ts * 1000 : null,
+    }));
+  }
+
+  // Status da conexão
+  if (event === 'connection.update') {
+    const state = body.data?.state;
+    const status = state === 'open' ? 'connected' : state === 'connecting' ? 'qr_pending' : 'disconnected';
+    const patch: Record<string, string> = { status };
+    const wuid = digits(String(body.data?.wuid ?? '').split('@')[0].split(':')[0]);
+    if (state === 'open' && wuid.length >= 12) {
+      patch.phone_number = wuid.length === 13
+        ? `+${wuid.slice(0, 2)} ${wuid.slice(2, 4)} ${wuid.slice(4, 9)}-${wuid.slice(9)}`
+        : `+${wuid.slice(0, 2)} ${wuid.slice(2, 4)} ${wuid.slice(4, 8)}-${wuid.slice(8)}`;
+    }
+    const { error } = await admin.from('whatsapp_instances').update(patch).eq('id', instanceId);
+    if (error) await admin.from('whatsapp_instances').update({ status }).eq('id', instanceId);
+    return { handled: 'connection', status };
+  }
+
+  // Confirmação de entrega / leitura
+  if (event === 'messages.update') {
+    const items = Array.isArray(body.data) ? body.data : [body.data];
+    for (const d of items) {
+      const s = String(d?.status ?? d?.update?.status ?? '').toUpperCase();
+      const delivery_status = ['READ', '4', 'PLAYED', '5'].includes(s) ? 'read' : ['DELIVERY_ACK', '3'].includes(s) ? 'delivered' : null;
+      const id = d?.keyId ?? d?.key?.id ?? d?.messageId;
+      if (delivery_status && id) {
+        const q = admin.from('messages').update({ delivery_status }).eq('external_id', id);
+        await (delivery_status === 'delivered' ? q.eq('delivery_status', 'sent') : q);
+      }
+    }
+    return { handled: 'update' };
+  }
+
+  if (event !== 'messages.upsert' && event !== 'send.message') return { handled: 'ignored' };
+
+  const d = Array.isArray(body.data) ? body.data[0] : body.data;
+  if (!d?.key?.id) return { handled: 'ignored' };
+  const { pn, lid, skip } = chatIds(d.key);
+  if (skip) return { handled: 'ignored' };
+
+  const fromMe = !!d.key.fromMe;
+  const m = unwrap(d.message);
+  let content: string = m.conversation ?? m.extendedTextMessage?.text ?? '';
+  let media_type: string | null = null;
+  let media_url: string | null = null;
+  let mediaMsg: any = null;
+
+  if (m.imageMessage) { media_type = 'image'; mediaMsg = m.imageMessage; content = m.imageMessage.caption ?? ''; }
+  else if (m.videoMessage) { media_type = 'document'; mediaMsg = m.videoMessage; content = m.videoMessage.caption || 'Vídeo'; }
+  else if (m.audioMessage) { media_type = 'audio'; mediaMsg = m.audioMessage; content = 'Áudio'; }
+  else if (m.documentMessage || m.documentWithCaptionMessage) {
+    const doc = m.documentMessage ?? m.documentWithCaptionMessage?.message?.documentMessage;
+    media_type = 'document'; mediaMsg = doc; content = doc?.fileName ?? 'Documento';
+  } else if (m.stickerMessage) { media_type = 'image'; mediaMsg = m.stickerMessage; content = 'Figurinha'; }
+  else if (!content && m.locationMessage) content = '📍 Localização enviada';
+  else if (!content && (m.contactMessage || m.contactsArrayMessage)) content = '👤 Contato enviado';
+  else if (!content && m.reactionMessage) {
+    if (!m.reactionMessage.text) return { handled: 'ignored' }; // reação removida
+    content = `Reagiu com ${m.reactionMessage.text}`;
+  } else if (!content && (m.buttonsResponseMessage || m.listResponseMessage || m.templateButtonReplyMessage)) {
+    content = m.buttonsResponseMessage?.selectedDisplayText ?? m.listResponseMessage?.title
+      ?? m.templateButtonReplyMessage?.selectedDisplayText ?? '';
+  }
+  // Mensagens de sistema (apagar, editar, chaves de criptografia...) não aparecem na central
+  if (!content && !media_type) return { handled: 'ignored' };
+
+  // Já existe? (o webhook e a sincronização podem trazer a mesma mensagem)
+  const { data: exists } = await admin.from('messages').select('id').eq('external_id', d.key.id).maybeSingle();
+  if (exists) return { handled: 'duplicate' };
+
+  // Mídia em base64 → Storage
+  if (media_type) {
+    let b64: string | undefined = m.base64 ?? d.message?.base64 ?? d.base64;
+    let mimetype: string | undefined = mediaMsg?.mimetype;
+    if (!b64 && opts.fetchBase64) {
+      const got = await opts.fetchBase64(d).catch(() => null);
+      if (got?.base64) { b64 = got.base64; mimetype = got.mimetype ?? mimetype; }
+    }
+    if (b64) {
+      const mt = String(mimetype ?? '').split(';')[0].trim();
+      const ext = EXT[mt] ?? (media_type === 'image' ? 'jpg' : media_type === 'audio' ? 'ogg' : 'bin');
+      const contentType = mt || (media_type === 'image' ? 'image/jpeg' : media_type === 'audio' ? 'audio/ogg' : 'application/octet-stream');
+      const path = `${instanceId}/${d.key.id}.${ext}`;
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      await admin.storage.from('whatsapp-media').upload(path, bytes, { upsert: true, contentType });
+      const { data: signed } = await admin.storage.from('whatsapp-media').createSignedUrl(path, 60 * 60 * 24 * 365);
+      media_url = signed?.signedUrl ?? null;
+    }
+  }
+
+  // Nome: pushName só vale quando é o cliente falando (e não é só número)
+  const pushName = !fromMe && d.pushName && !/^\d+$/.test(String(d.pushName)) ? String(d.pushName) : null;
+  const contact = await findOrCreateContact(admin, pn, lid, pushName);
+
+  // Hora real da mensagem no WhatsApp (nunca no futuro)
+  const sentAt = ts > 0 ? new Date(Math.min(ts * 1000, Date.now())).toISOString() : new Date().toISOString();
+
+  // Conversa deste contato NESTE número
+  let { data: conv } = await admin.from('conversations').select('id')
+    .eq('instance_id', instanceId).eq('contact_id', contact.id)
+    .order('last_message_at', { ascending: false }).limit(1).maybeSingle();
+  if (!conv) {
+    const ins = await admin.from('conversations').insert({ instance_id: instanceId, contact_id: contact.id, last_message_at: sentAt }).select('id').single();
+    if (ins.error) throw ins.error;
+    conv = ins.data;
+  }
+
+  const { error } = await admin.from('messages').upsert(
+    {
+      conversation_id: conv!.id,
+      sender_type: fromMe ? 'agent' : 'customer',
+      content,
+      media_type,
+      media_url,
+      external_id: d.key.id,
+      delivery_status: fromMe ? 'sent' : 'delivered',
+      created_at: sentAt,
+    },
+    { onConflict: 'external_id', ignoreDuplicates: true },
+  );
+  if (error) throw error;
+  return { handled: 'message', conversation_id: conv!.id };
+}

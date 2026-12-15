@@ -1,0 +1,183 @@
+// Edge Function — usada pelo CRM (usuário logado) para:
+//   action 'send'       → envia mensagem ao cliente (Evolution API) e grava no banco
+//   action 'connect'    → cria a instância na Evolution (se preciso) e devolve o QR Code
+//   action 'status'     → consulta o estado da conexão
+//   action 'disconnect' → desconecta o número
+//   action 'simulate'   → (admin) simula uma mensagem recebida, sem precisar da VPS
+// Segredos opcionais (Dashboard → Edge Functions → Secrets): EVOLUTION_API_URL, EVOLUTION_API_KEY
+// Sem eles, o envio funciona em "modo registro": grava no CRM, mas não dispara no WhatsApp.
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { ingestEvolutionEvent } from './ingest.ts';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const admin = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+// Endereço/chave da Evolution: segredos da função (se existirem) ou tabela private.app_config
+let EVO_URL = (Deno.env.get('EVOLUTION_API_URL') ?? '').replace(/\/$/, '');
+let EVO_KEY = Deno.env.get('EVOLUTION_API_KEY') ?? '';
+let evolutionReady = Boolean(EVO_URL && EVO_KEY);
+let configLoadedAt = 0;
+async function loadConfig() {
+  if (Deno.env.get('EVOLUTION_API_URL') || Date.now() - configLoadedAt < 60_000) return;
+  const { data } = await admin.rpc('get_app_config');
+  configLoadedAt = Date.now();
+  if (data?.evolution_api_url && data?.evolution_api_key) {
+    EVO_URL = String(data.evolution_api_url).replace(/\/$/, '');
+    EVO_KEY = String(data.evolution_api_key);
+    evolutionReady = true;
+  }
+}
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+async function evo(path: string, method = 'GET', body?: unknown) {
+  const r = await fetch(`${EVO_URL}${path}`, {
+    method,
+    headers: { apikey: EVO_KEY, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data };
+}
+
+const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'CONNECTION_UPDATE'];
+
+/** Destino do envio: telefone real ou, se o cliente só tem LID (número oculto), "<lid>@lid". */
+async function destination(conversationId: string | undefined, phone: string) {
+  if (!conversationId) return phone;
+  const { data } = await admin.from('conversations').select('contacts(phone, wa_lid)').eq('id', conversationId).maybeSingle();
+  const c = (data as any)?.contacts;
+  if (c?.wa_lid && (!c.phone || c.phone === c.wa_lid)) return `${c.wa_lid}@lid`;
+  return c?.phone ?? phone;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  await loadConfig();
+
+  const userClient = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+  });
+  const { data: auth } = await userClient.auth.getUser();
+  if (!auth.user) return json({ error: 'Faça login novamente' }, 401);
+
+  const body = await req.json().catch(() => ({}));
+  const action: string = body.action ?? 'send';
+  if (action === 'health') return json({ ok: true, evolutionReady });
+
+  // RLS: o vendedor só enxerga a instância dele
+  const { data: instance } = await userClient
+    .from('whatsapp_instances')
+    .select('id, api_instance_key, webhook_url')
+    .eq('api_instance_key', body.instanceKey)
+    .maybeSingle();
+  if (!instance) return json({ error: 'Número sem permissão ou inexistente' }, 403);
+  const name = instance.api_instance_key;
+
+  try {
+    // ------------------------------------------------------------------
+    if (action === 'simulate') {
+      const { data: me } = await userClient.from('profiles').select('role').eq('id', auth.user.id).single();
+      if (me?.role !== 'admin') return json({ error: 'Apenas o gerente pode simular' }, 403);
+      const result = await ingestEvolutionEvent(admin, instance.id, body.payload);
+      return json({ ok: true, ...result });
+    }
+
+    // ------------------------------------------------------------------
+    if (action === 'connect') {
+      if (!evolutionReady) return json({ ok: false, error: 'evolution_not_configured' });
+      let r = await evo(`/instance/connect/${name}`);
+      if (!r.ok) {
+        // Instância ainda não existe na Evolution → cria já com o webhook configurado
+        const created = await evo('/instance/create', 'POST', {
+          instanceName: name,
+          qrcode: true,
+          integration: 'WHATSAPP-BAILEYS',
+          groupsIgnore: true,
+          webhook: { url: instance.webhook_url, byEvents: false, base64: true, events: WEBHOOK_EVENTS },
+        });
+        if (!created.ok) return json({ ok: false, error: `Evolution ${created.status}: ${JSON.stringify(created.data)}` }, 502);
+        const qr = created.data?.qrcode;
+        if (qr?.base64) {
+          await admin.from('whatsapp_instances').update({ status: 'qr_pending' }).eq('id', instance.id);
+          return json({ ok: true, base64: qr.base64, pairingCode: qr.pairingCode });
+        }
+        r = await evo(`/instance/connect/${name}`);
+      } else {
+        // Garante o webhook atualizado
+        await evo(`/webhook/set/${name}`, 'POST', {
+          webhook: { enabled: true, url: instance.webhook_url, webhookByEvents: false, webhookBase64: true, events: WEBHOOK_EVENTS },
+        });
+      }
+      if (r.data?.instance?.state === 'open') {
+        await admin.from('whatsapp_instances').update({ status: 'connected' }).eq('id', instance.id);
+        return json({ ok: true, connected: true });
+      }
+      await admin.from('whatsapp_instances').update({ status: 'qr_pending' }).eq('id', instance.id);
+      return json({ ok: true, base64: r.data?.base64, pairingCode: r.data?.pairingCode });
+    }
+
+    // ------------------------------------------------------------------
+    if (action === 'status') {
+      if (!evolutionReady) return json({ ok: false, error: 'evolution_not_configured' });
+      const r = await evo(`/instance/connectionState/${name}`);
+      const state = r.data?.instance?.state;
+      const status = state === 'open' ? 'connected' : state === 'connecting' ? 'qr_pending' : 'disconnected';
+      await admin.from('whatsapp_instances').update({ status }).eq('id', instance.id);
+      return json({ ok: true, status });
+    }
+
+    // ------------------------------------------------------------------
+    if (action === 'disconnect') {
+      if (evolutionReady) await evo(`/instance/logout/${name}`, 'DELETE');
+      await admin.from('whatsapp_instances').update({ status: 'disconnected' }).eq('id', instance.id);
+      return json({ ok: true });
+    }
+
+    // ------------------------------------------------------------------ send
+    const { phone, content, mediaUrl, mediaType, fileName, conversationId } = body;
+    let externalId: string | null = null;
+    let warning: string | null = null;
+
+    if (evolutionReady) {
+      const number = await destination(conversationId, phone);
+      const r = mediaUrl && mediaType
+        ? await evo(`/message/sendMedia/${name}`, 'POST', {
+            number, mediatype: mediaType, media: mediaUrl, caption: content ?? '', fileName,
+          })
+        : await evo(`/message/sendText/${name}`, 'POST', { number, text: content });
+      if (!r.ok) {
+        console.error('send error', r.status, JSON.stringify(r.data).slice(0, 500));
+        return json({ ok: false, error: `Falha no WhatsApp (${r.status})` }, 502);
+      }
+      externalId = r.data?.key?.id ?? null;
+    } else {
+      warning = 'evolution_not_configured';
+    }
+
+    // upsert: o webhook da Evolution pode registrar esta mesma mensagem (fromMe) antes de nós
+    const { data: msg, error } = await userClient.from('messages').upsert({
+      conversation_id: conversationId,
+      sender_type: 'agent',
+      agent_id: auth.user.id,
+      content: content || (mediaType === 'document' ? fileName ?? '' : ''),
+      media_url: mediaUrl ?? null,
+      media_type: mediaType ?? null,
+      external_id: externalId,
+      delivery_status: 'sent',
+    }, { onConflict: 'external_id' }).select('*').single();
+    if (error) return json({ ok: false, error: error.message }, 400);
+
+    return json({ ok: true, externalId, message: msg, warning });
+  } catch (e) {
+    console.error(e);
+    return json({ ok: false, error: String(e) }, 500);
+  }
+});
