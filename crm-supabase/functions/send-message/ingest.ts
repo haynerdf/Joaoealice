@@ -75,6 +75,12 @@ async function findOrCreateContact(admin: SupabaseClient, pn: string | null, lid
   return contact;
 }
 
+/** Marca a mensagem como apagada (a central mostra "Mensagem apagada"). */
+async function markDeleted(admin: SupabaseClient, externalId: string) {
+  await admin.from('messages').update({ deleted_at: new Date().toISOString() })
+    .eq('external_id', externalId).is('deleted_at', null);
+}
+
 export async function ingestEvolutionEvent(
   admin: SupabaseClient, instanceId: string, body: any, opts: { fetchBase64?: FetchBase64; source?: string } = {},
 ) {
@@ -90,6 +96,7 @@ export async function ingestEvolutionEvent(
       altType: String(first?.key?.remoteJidAlt ?? '').split('@')[1] ?? null,
       status: first?.status ?? first?.state ?? null,
       msgType: first?.messageType ?? null,
+      ...(event === 'messages.delete' ? { delKeys: Object.keys(first ?? {}), keyId: first?.key?.id ?? null, id: first?.id ?? null } : {}),
       latencyMs: ts > 0 ? Date.now() - ts * 1000 : null,
     }));
   }
@@ -117,12 +124,24 @@ export async function ingestEvolutionEvent(
       const s = String(d?.status ?? d?.update?.status ?? '').toUpperCase();
       const delivery_status = ['READ', '4', 'PLAYED', '5'].includes(s) ? 'read' : ['DELIVERY_ACK', '3'].includes(s) ? 'delivered' : null;
       const id = d?.keyId ?? d?.key?.id ?? d?.messageId;
+      if (s === 'DELETED' && id) { await markDeleted(admin, id); continue; }
       if (delivery_status && id) {
         const q = admin.from('messages').update({ delivery_status }).eq('external_id', id);
         await (delivery_status === 'delivered' ? q.eq('delivery_status', 'sent') : q);
       }
     }
     return { handled: 'update' };
+  }
+
+  // Mensagem apagada para todos (no celular da loja ou pelo cliente)
+  if (event === 'messages.delete') {
+    const items = Array.isArray(body.data) ? body.data : [body.data];
+    for (const k of items) {
+      // O evento pode trazer a chave da mensagem (key.id) e/ou o id interno da Evolution: tenta os dois
+      const ids = new Set([k?.key?.id, k?.keyId, k?.messageId, k?.id].filter((x) => typeof x === 'string' && x));
+      for (const id of ids) await markDeleted(admin, id);
+    }
+    return { handled: 'delete' };
   }
 
   if (event !== 'messages.upsert' && event !== 'send.message') return { handled: 'ignored' };
@@ -134,6 +153,13 @@ export async function ingestEvolutionEvent(
 
   const fromMe = !!d.key.fromMe;
   const m = unwrap(d.message);
+
+  // "Apagar para todos" feito no celular (pela loja ou pelo cliente) → marca como apagada na central
+  const proto = m.protocolMessage;
+  if (proto && (proto.type === 0 || proto.type === 'REVOKE') && proto.key?.id) {
+    await markDeleted(admin, proto.key.id);
+    return { handled: 'revoke' };
+  }
   let content: string = m.conversation ?? m.extendedTextMessage?.text ?? '';
   let media_type: string | null = null;
   let media_url: string | null = null;

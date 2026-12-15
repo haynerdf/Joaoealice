@@ -25,3 +25,21 @@ para **v2.3.8**. Além disso a central descartava conversas LID sem telefone.
 Edge Functions: `whatsapp-webhook` e `whatsapp-sync` com verify_jwt = false
 (autenticam por token próprio); `send-message` com verify_jwt = true.
 `ingest.ts` é o mesmo arquivo nas três pastas.
+
+## Apagar mensagem pela central (15/12)
+
+- Passe o mouse sobre a mensagem → ícone de lixeira (no celular fica sempre visível, mais claro).
+- **Mensagem enviada pela loja** → apaga para todos no WhatsApp (`/chat/deleteMessageForEveryone`).
+  O WhatsApp só aceita até ~2 dias após o envio; depois disso a central oferece "apagar só da central".
+- **Mensagem do cliente / nota interna** → some só da central (o WhatsApp não permite apagar no celular do cliente).
+- Nada é excluído do banco: a coluna `messages.deleted_at` é preenchida e a central mostra "Mensagem apagada"
+  (migração `003_apagar_mensagem.sql`; ação `delete` da função `send-message`).
+- "Apagar para todos" feito no próprio celular também marca a mensagem como apagada
+  (evento `MESSAGES_DELETE` da Evolution + `protocolMessage` REVOKE, tratados em `ingest.ts`).
+
+## Painéis ajustáveis
+
+Na aba Atendimento, arraste a borda entre as colunas para alargar ou estreitar a lista de conversas
+e o painel "Cliente & Funil de Vendas" (duplo clique volta ao tamanho padrão). Arrastar o painel do funil
+até o fim, ou clicar no X, recolhe o painel; o botão "◀ Cliente & Funil" à direita o abre de novo.
+A largura fica salva no navegador.

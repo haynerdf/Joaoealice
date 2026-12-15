@@ -9,8 +9,25 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Atendimento JA" />
     <title>João e Alice Kids — Central de Atendimento & Vendas</title>
-    <script type="module" crossorigin src="./assets/index-DHfE0qHh.js"></script>
+    <script type="module" crossorigin src="./assets/index-jea359d5.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DHEDsYjP.css">
+    <style>
+      /* Painéis ajustáveis (lista de conversas e Cliente & Funil) */
+      @media (min-width: 768px) { .jea-lista { width: var(--jea-lw, 320px); } }
+      .jea-handle { width: 6px; margin: 0 -3px; flex-shrink: 0; cursor: col-resize; position: relative; z-index: 10; touch-action: none; }
+      .jea-handle:hover, .jea-resizing .jea-handle { background: rgba(219, 39, 119, .35); }
+      .jea-resizing, .jea-resizing * { cursor: col-resize !important; user-select: none !important; }
+      .jea-reabrir { width: 28px; writing-mode: vertical-rl; transform: rotate(180deg); padding: 12px 0; }
+      .jea-reabrir:hover { color: #db2777; }
+      /* Apagar mensagem */
+      .jea-del { top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity .15s;
+                 box-sizing: content-box; border: 5px solid transparent; background-clip: padding-box; }
+      .jea-del-dir { right: -34px; }
+      .jea-del-esq { left: -34px; }
+      .jea-msg:hover .jea-del, .jea-del:focus { opacity: 1; }
+      @media (hover: none) { .jea-del { opacity: .55; } }
+      .jea-hora { margin-left: 8px; font-style: normal; }
+    </style>
   </head>
   <body class="bg-slate-100">
     <div id="root"></div>

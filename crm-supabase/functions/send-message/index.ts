@@ -4,6 +4,9 @@
 //   action 'status'     → consulta o estado da conexão
 //   action 'disconnect' → desconecta o número
 //   action 'simulate'   → (admin) simula uma mensagem recebida, sem precisar da VPS
+//   action 'delete'     → apaga uma mensagem: enviada pela loja → apaga para todos no WhatsApp;
+//                         recebida do cliente / nota interna → some só da central (o WhatsApp não deixa
+//                         apagar a mensagem no celular do cliente). Marca messages.deleted_at.
 // Segredos opcionais (Dashboard → Edge Functions → Secrets): EVOLUTION_API_URL, EVOLUTION_API_KEY
 // Sem eles, o envio funciona em "modo registro": grava no CRM, mas não dispara no WhatsApp.
 
@@ -47,7 +50,7 @@ async function evo(path: string, method = 'GET', body?: unknown) {
   return { ok: r.ok, status: r.status, data };
 }
 
-const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'CONNECTION_UPDATE'];
+const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'CONNECTION_UPDATE'];
 
 /** Destino do envio: telefone real ou, se o cliente só tem LID (número oculto), "<lid>@lid". */
 async function destination(conversationId: string | undefined, phone: string) {
@@ -56,6 +59,44 @@ async function destination(conversationId: string | undefined, phone: string) {
   const c = (data as any)?.contacts;
   if (c?.wa_lid && (!c.phone || c.phone === c.wa_lid)) return `${c.wa_lid}@lid`;
   return c?.phone ?? phone;
+}
+
+/** Apaga uma mensagem (ver cabeçalho). RLS garante que o usuário só apaga o que pode ver.
+ *  Recusa do WhatsApp volta com status 200 + ok:false + canDeleteLocally, para a central oferecer
+ *  "apagar só da central" (body.onlyCentral). */
+// deno-lint-ignore no-explicit-any
+async function deleteMessage(userClient: any, body: any) {
+  const { data } = await userClient
+    .from('messages')
+    .select('id, sender_type, external_id, deleted_at, conversation_id, conversations(whatsapp_instances(api_instance_key))')
+    .eq('id', body.messageId)
+    .maybeSingle();
+  const msg = data as any;
+  if (!msg) return json({ ok: false, error: 'Mensagem não encontrada ou sem permissão' }, 404);
+  if (msg.deleted_at) return json({ ok: true, already: true });
+
+  let deletedOnWhatsapp = false;
+  if (msg.sender_type === 'agent' && msg.external_id && !body.onlyCentral) {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado', canDeleteLocally: true });
+    const name = msg.conversations?.whatsapp_instances?.api_instance_key;
+    const to = await destination(msg.conversation_id, '');
+    if (!name || !to) return json({ ok: false, error: 'Conversa sem número de WhatsApp', canDeleteLocally: true });
+    const remoteJid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
+    const r = await evo(`/chat/deleteMessageForEveryone/${name}`, 'DELETE', { id: msg.external_id, remoteJid, fromMe: true });
+    if (!r.ok) {
+      console.error('delete error', r.status, JSON.stringify(r.data).slice(0, 500));
+      return json({
+        ok: false,
+        error: 'O WhatsApp recusou apagar para todos (só é possível até cerca de 2 dias após o envio).',
+        canDeleteLocally: true,
+      });
+    }
+    deletedOnWhatsapp = true;
+  }
+
+  const { error } = await admin.from('messages').update({ deleted_at: new Date().toISOString() }).eq('id', msg.id);
+  if (error) return json({ ok: false, error: error.message }, 400);
+  return json({ ok: true, deletedOnWhatsapp });
 }
 
 Deno.serve(async (req) => {
@@ -71,6 +112,15 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const action: string = body.action ?? 'send';
   if (action === 'health') return json({ ok: true, evolutionReady });
+
+  if (action === 'delete') {
+    try {
+      return await deleteMessage(userClient, body);
+    } catch (e) {
+      console.error(e);
+      return json({ ok: false, error: String(e) }, 500);
+    }
+  }
 
   // RLS: o vendedor só enxerga a instância dele
   const { data: instance } = await userClient
