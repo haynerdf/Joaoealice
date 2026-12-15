@@ -2,6 +2,7 @@
 // (webhook em tempo real, sincronização periódica ou simulador).
 // deno-lint-ignore-file no-explicit-any
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { Buffer } from 'node:buffer';
 
 const digits = (s: string) => (s ?? '').replace(/\D/g, '');
 const isPn = (j: string) => j.endsWith('@s.whatsapp.net') || j.endsWith('@c.us');
@@ -174,7 +175,7 @@ export async function ingestEvolutionEvent(
       const ext = EXT[mt] ?? (media_type === 'image' ? 'jpg' : media_type === 'audio' ? 'ogg' : 'bin');
       const contentType = mt || (media_type === 'image' ? 'image/jpeg' : media_type === 'audio' ? 'audio/ogg' : 'application/octet-stream');
       const path = `${instanceId}/${d.key.id}.${ext}`;
-      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bytes = Buffer.from(b64, 'base64'); // decodificação nativa (pouca CPU)
       await admin.storage.from('whatsapp-media').upload(path, bytes, { upsert: true, contentType });
       const { data: signed } = await admin.storage.from('whatsapp-media').createSignedUrl(path, 60 * 60 * 24 * 365);
       media_url = signed?.signedUrl ?? null;

@@ -2,7 +2,8 @@
 // Busca na Evolution API as mensagens recentes de cada número e grava na central
 // as que não chegaram pelo webhook (queda de conexão, mensagens atrasadas, etc.).
 // Chamada a cada minuto pelo pg_cron (job "whatsapp-sync"); também aceita
-// {"hours": 48} para recuperar um período maior manualmente.
+// {"hours": 48, "limit": 100} para recuperar um período maior manualmente
+// (grava no máximo "limit" mensagens por execução; chame de novo até "missing" zerar).
 // Segurança: cabeçalho x-sync-token = private.app_config.sync_token.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -26,31 +27,30 @@ Deno.serve(async (req) => {
   };
 
   const params = await req.json().catch(() => ({}));
-  const hours = Math.min(Math.max(Number(params.hours ?? 0.5), 0.05), 24 * 7);
-  const since = Math.floor(Date.now() / 1000 - hours * 3600);
-  const deadline = Date.now() + 110_000;
+  const hours = Math.min(Math.max(Number(params.hours ?? 1), 0.05), 24 * 7);
+  const limit = Math.min(Math.max(Number(params.limit ?? 40), 1), 200); // máx. de mensagens gravadas por execução
+  const now = new Date();
+  const since = new Date(now.getTime() - hours * 3600_000);
+  const deadline = Date.now() + 100_000;
 
   const { data: instances } = await admin.from('whatsapp_instances').select('id, api_instance_key, status');
   const report: Record<string, unknown> = {};
 
   for (const inst of instances ?? []) {
     const name = inst.api_instance_key;
-    if (!name) continue;
-    const stats = { checked: 0, inserted: 0, errors: 0 };
+    if (!name || inst.status === 'disconnected') continue;
+    const stats = { checked: 0, missing: 0, inserted: 0, errors: 0 };
     report[name] = stats;
     try {
-      // 1) Mensagens das conversas individuais desde "since" (a Evolution devolve da mais nova para a mais antiga)
-      const found: any[] = [];
-      for (let page = 1; page <= 60 && Date.now() < deadline; page++) {
-        const res = await evo(`/chat/findMessages/${name}`, { where: {}, page, offset: 100 });
+      // 1) Mensagens das conversas individuais no período (filtro de data feito pela própria Evolution)
+      const where = { messageTimestamp: { gte: since.toISOString(), lte: now.toISOString() } };
+      const byId = new Map<string, any>(); // a Evolution pode guardar a mesma mensagem duas vezes
+      for (let page = 1; page <= 100 && Date.now() < deadline; page++) {
+        const res = await evo(`/chat/findMessages/${name}`, { where, page, offset: 100 });
         const recs: any[] = res?.messages?.records ?? [];
-        for (const r of recs) {
-          if (Number(r.messageTimestamp ?? 0) >= since && !chatIds(r.key).skip) found.push(r);
-        }
-        if (!recs.length || Math.min(...recs.map((r) => Number(r.messageTimestamp ?? 0))) < since) break;
+        for (const r of recs) if (r?.key?.id && !chatIds(r.key).skip) byId.set(r.key.id, r);
+        if (page >= Number(res?.messages?.pages ?? 0) || !recs.length) break;
       }
-      // a Evolution pode guardar a mesma mensagem duas vezes
-      const byId = new Map(found.map((r) => [r.key.id, r]));
       stats.checked = byId.size;
       if (!byId.size) continue;
 
@@ -62,11 +62,12 @@ Deno.serve(async (req) => {
         for (const x of data ?? []) have.add(x.external_id);
       }
 
-      // 3) Grava as que faltam, da mais antiga para a mais nova
+      // 3) Grava as que faltam, da mais antiga para a mais nova (no máximo "limit" por vez)
       const missing = [...byId.values()].filter((r) => !have.has(r.key.id))
         .sort((a, b) => Number(a.messageTimestamp) - Number(b.messageTimestamp));
+      stats.missing = missing.length;
       for (const r of missing) {
-        if (Date.now() > deadline) break;
+        if (Date.now() > deadline || stats.inserted >= limit) break;
         try {
           const out = await ingestEvolutionEvent(admin, inst.id, { event: 'messages.upsert', data: r }, {
             source: 'sync',
@@ -76,6 +77,7 @@ Deno.serve(async (req) => {
             },
           });
           if (out.handled === 'message') stats.inserted++;
+          else stats.missing--; // mensagem de sistema (apagada, editada...): não vai para a central
         } catch (e) {
           stats.errors++;
           console.error('sync ingest error', name, r.key?.id, String(e));
