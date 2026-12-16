@@ -131,7 +131,10 @@ function renderTop() {
   const ig = String(s.instagram || "").trim();
   const igUrl = ig ? (ig.startsWith("https://") ? ig : `https://instagram.com/${encodeURIComponent(ig.replace(/^@/, ""))}`) : "";
   const igTxt = ig ? "@" + ig.replace(/\/+$/, "").split("/").pop().replace(/^@/, "") : "";
-  const map = s.maps_url?.startsWith("https://") ? s.maps_url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((s.name || "") + " " + (s.address || ""))}`;
+  const map = s.maps_url?.startsWith("https://") ? s.maps_url : "https://maps.google.com/?cid=4359485834739031308";
+  const mapQ = encodeURIComponent("João e Alice Kids, " + (s.address || "104 Norte, Rua NE 1, LT 11, Palmas - TO"));
+  const route = `https://www.google.com/maps/dir/?api=1&destination=${mapQ}`;
+  const mapEmbed = `<iframe class="fmap" title="Mapa da loja João e Alice Kids" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${mapQ}&z=16&output=embed"></iframe>`;
   const wa = (v) => `<p class="ct sel"><a href="https://wa.me/${esc(v.whats)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(v.name)} ${esc(fmtTel(v.whats))}">${avatar(v, 40)}<span class="who"><b>${esc(v.name)}</b><span class="wn">${waIcon()}${esc(fmtTel(v.whats))}</span></span></a></p>`;
   const contact = getSellers(s).map(wa).join("");
   const yt = String(s.youtube || "").trim();
@@ -140,7 +143,7 @@ function renderTop() {
   const social = [igUrl && `<p class="ct"><a href="${esc(igUrl)}" target="_blank" rel="noopener" aria-label="Instagram ${esc(igTxt)}">${igIcon()}<span>Instagram <small class="muted">${esc(igTxt)}</small></span></a></p>`,
     ytUrl && `<p class="ct"><a href="${esc(ytUrl)}" target="_blank" rel="noopener" aria-label="YouTube ${esc(ytTxt)}">${ytIcon()}<span>YouTube <small class="muted">${esc(ytTxt)}</small></span></a></p>`].filter(Boolean).join("");
   $("#foot").innerHTML =
-    `<section class="fc"><h3><span class="fi" aria-hidden="true">📍</span>Endereço</h3>${storePhoto(s.store_photo, map)}<p>${esc(s.address)}</p><a class="fl" href="${esc(map)}" target="_blank" rel="noopener">Ver localização no mapa</a></section>` +
+    `<section class="fc"><h3><span class="fi" aria-hidden="true">📍</span>Endereço</h3>${storePhoto(s.store_photo, map)}<p>${esc(s.address)}</p>${mapEmbed}<p class="fbtns"><a class="fl" href="${esc(route)}" target="_blank" rel="noopener">Como chegar</a><a class="fl fl2" href="${esc(map)}" target="_blank" rel="noopener">Ver no Google Maps</a></p></section>` +
     `<section class="fc"><h3><span class="fi" aria-hidden="true">🕘</span>Horário de atendimento</h3><p>${esc(s.hours)}</p></section>` +
     (contact ? `<section class="fc"><h3><span class="fi" aria-hidden="true">💬</span>Fale com a gente</h3>${contact}</section>` : "") +
     (social ? `<section class="fc"><h3><span class="fi" aria-hidden="true">🌐</span>Redes sociais</h3>${social}</section>` : "");

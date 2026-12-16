@@ -325,3 +325,7 @@ dialog#guideDlg{width:min(96vw,560px)}
 #foot .fc:nth-child(even){border-top-color:transparent}
 @media (max-width:1000px){#foot.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#foot .fc:nth-child(3){border-left:0}#foot .fc:nth-child(n+3){border-top:1px solid var(--line)}}
 @media (max-width:600px){#foot.fgrid{grid-template-columns:1fr}#foot .fc+.fc{border-left:0;border-top:1px solid var(--line)}}
+
+.fmap{width:100%;aspect-ratio:4/3;border:0;border-radius:14px;margin-top:10px;background:#eef}
+.fc p.fbtns{display:flex;flex-wrap:wrap;gap:8px}
+footer a.fl.fl2{background:#fff;color:var(--pink-d);border:1px solid var(--pink-d)}
