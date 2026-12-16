@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<!-- Google tag (Google Analytics) -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KC83C5HC"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="wa.me"], a[href*="whatsapp.com"]');
+    if (a) gtag('event', 'contato_whatsapp', { link_url: a.href, page_path: location.pathname });
+  }, true);
+</script>
+
 <meta charset="utf-8">
 <title>Política de Privacidade | João e Alice Kids</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
