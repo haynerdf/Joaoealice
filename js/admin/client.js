@@ -61,6 +61,10 @@ async function api(path, { method = "GET", body, headers = {}, raw } = {}) {
 const rep = { Prefer: "return=representation" };
 export const select = (table, query = "") => api(`/rest/v1/${table}?${query}`);
 export const insert = (table, row) => api(`/rest/v1/${table}`, { method: "POST", body: row, headers: rep }).then((r) => r?.[0]);
+/** Insere só as linhas que ainda não existem (pela chave indicada) e devolve as que entraram. */
+export const insertNew = (table, rows, key) => api(`/rest/v1/${table}?on_conflict=${key}`, { method: "POST", body: rows, headers: { Prefer: "return=representation,resolution=ignore-duplicates" } }).then((r) => r ?? []);
+/** Chama uma função do servidor (Edge Function) com o login atual. */
+export const fn = (name, body) => api(`/functions/v1/${name}`, { method: "POST", body });
 export const rpc = (fn, args = {}) => api(`/rest/v1/rpc/${fn}`, { method: "POST", body: args });
 
 /** Atualiza e confere se alguma linha mudou (o banco devolve lista vazia quando não há permissão). */

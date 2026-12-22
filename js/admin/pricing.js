@@ -3,8 +3,9 @@ import * as db from "./client.js";
 import { $, $$, esc, toast, busy, when, enc } from "./ui.js";
 import { money } from "../utils.js";
 import * as calc from "./pricing-calc.js";
+import * as payables from "./payables.js";
 
-const VIEWS = [["calcular", "Precificar"], ["historico", "Histórico"], ["config", "Configurações"]];
+const VIEWS = [["calcular", "Precificar"], ["contas", "Contas a pagar"], ["historico", "Histórico"], ["config", "Configurações"]];
 let cfg = null, view = "calcular", items = [], freight = 0, seq = 0, pane;
 
 const br = (n, d = 2) => Number(n).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -17,14 +18,21 @@ export async function render(el) {
   const [row] = await db.select("pricing_config", "id=eq.1&select=data");
   cfg = { ...calc.DEFAULTS, ...(row?.data ?? {}) };
   if (calc.missing(cfg)) view = "config";
+  if (location.hash === "#contas") view = "contas";
   await show(view);
 }
+// Toque na notificação com o aplicativo já aberto.
+navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data === "contas" && pane && document.contains(pane)) show("contas"); });
+
+/** O aviso não pode derrubar a tela: sem internet, ele só não aparece. */
+const alertBar = () => payables.drawAlert($("#prAlert", pane), () => show("contas")).catch((e) => { if (e instanceof db.AuthError) throw e; });
 
 async function show(v) {
   view = v;
-  pane.innerHTML = `<h2>Precificação</h2><div class="chips">${VIEWS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${l}</button>`).join("")}</div><div id="prBody"></div>`;
+  pane.innerHTML = `<h2>${v === "contas" ? "Contas a pagar" : "Precificação"}</h2><div class="chips">${VIEWS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${l}</button>`).join("")}</div><div id="prAlert"></div><div id="prBody"></div>`;
   $$("[data-v]", pane).forEach((b) => (b.onclick = () => show(b.dataset.v).catch((e) => { if (e instanceof db.AuthError) throw e; toast(e.message, true); })));
-  await { calcular: drawCalc, historico: drawHistory, config: drawConfig }[v]($("#prBody", pane));
+  alertBar();
+  await { calcular: drawCalc, contas: (el) => payables.render(el, alertBar), historico: drawHistory, config: drawConfig }[v]($("#prBody", pane));
 }
 
 // ---------- Precificar ----------
@@ -34,7 +42,7 @@ const price = (i) => i.price ?? calc.suggest(cfg, cost(i), i.st);
 function drawCalc(el) {
   const miss = calc.missing(cfg);
   if (miss) { el.innerHTML = `<div class="card"><p><b>Falta configurar.</b> ${esc(miss)}</p><button class="btn" id="prGo">Abrir Configurações</button></div>`; $("#prGo", el).onclick = () => show("config"); return; }
-  el.innerHTML = `<div class="card"><label class="f">Nota fiscal (arquivo XML)<input type="file" id="prXml" accept=".xml,text/xml,application/xml" multiple><small>Peça o XML ao fornecedor ou ao contador. PDF e foto não funcionam.</small></label></div>
+  el.innerHTML = `<div class="card"><label class="f">Nota fiscal (arquivo XML)<input type="file" id="prXml" accept=".xml,text/xml,application/xml" multiple><small>Peça o XML ao fornecedor ou ao contador. Os boletos da nota entram em Contas a pagar. PDF e foto não funcionam.</small></label></div>
     <div class="card"><form class="form" id="prAdd" novalidate>
       <label class="f w">Produto<input name="name" autocomplete="off" placeholder="Ex.: Vestido floral"></label>
       <label class="f">Custo por peça (R$)<input name="cost" inputmode="decimal" autocomplete="off"></label>
@@ -59,12 +67,16 @@ async function readFiles(input) {
   for (const file of [...input.files]) {
     try {
       const n = calc.parseNFe(new TextDecoder(/encoding=["']iso-8859-1/i.test((await file.slice(0, 200).text())) ? "iso-8859-1" : "utf-8").decode(await file.arrayBuffer()));
-      if (n.key && items.some((i) => i.key === n.key)) { toast(`A nota ${n.nota} já está na lista.`, true); continue; }
-      if (n.key && (await db.select("pricing_items", `nfe_key=eq.${enc(n.key)}&select=id&limit=1`)).length && !confirm(`A nota ${n.nota} já foi salva no histórico. Precificar de novo?`)) continue;
+      // Primeiro os boletos: entram mesmo que os produtos já tenham sido precificados.
+      const bills = await payables.addFromNote(n);
+      const billsMsg = bills ? ` ${bills} boleto(s) em Contas a pagar.` : n.dups.length ? " Boletos já cadastrados." : " A nota não traz boletos.";
+      if (bills) alertBar();
+      if (n.key && items.some((i) => i.key === n.key)) { toast(`A nota ${n.nota} já está na lista.${billsMsg}`, true); continue; }
+      if (n.key && (await db.select("pricing_items", `nfe_key=eq.${enc(n.key)}&select=id&limit=1`)).length && !confirm(`${billsMsg.trim()} A nota ${n.nota} já foi salva no histórico. Precificar de novo?`)) continue;
       items.push(...n.items.map((i) => ({ ...i, id: ++seq, key: n.key, nota: n.nota, supplier: n.supplier, code: "" })));
       const diff = n.total - n.items.reduce((s, i) => s + i.total, 0);
-      if (Math.abs(diff) > 1) toast(`Nota ${n.nota}: o total difere ${money(Math.abs(diff))} da soma dos itens. Confira os custos.`, true);
-      else toast(`Nota ${n.nota}: ${n.items.length} produto(s).`);
+      if (Math.abs(diff) > 1) toast(`Nota ${n.nota}: o total difere ${money(Math.abs(diff))} da soma dos itens. Confira os custos.${billsMsg}`, true);
+      else toast(`Nota ${n.nota}: ${n.items.length} produto(s).${billsMsg}`);
     } catch (e) { if (e instanceof db.AuthError) throw e; toast(`${file.name}: ${e.message}`, true); }
   }
   input.value = "";

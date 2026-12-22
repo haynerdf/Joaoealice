@@ -89,6 +89,14 @@ export function parseNFe(text) {
       st: val(icms, "vICMSST") > 0 || ["10", "30", "60", "70", "201", "202", "203", "500"].includes(code) };
   }).filter((i) => i.qty > 0 && i.total > 0);
   if (!items.length) throw new Error("A nota não tem produtos com valor.");
+  // Parcelas (boletos) da nota. Número repetido ou vazio ganha um sufixo para não perder parcela.
+  const seen = new Set();
+  const dups = [...inf.getElementsByTagNameNS("*", "dup")].map((d, i) => {
+    let doc = txt(d, "nDup") || String(i + 1);
+    if (seen.has(doc)) doc += `-${i + 1}`;
+    seen.add(doc);
+    return { doc, due: txt(d, "dVenc").slice(0, 10), amount: val(d, "vDup") };
+  }).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.due) && d.amount > 0).sort((a, b) => a.due.localeCompare(b.due));
   return { key: (inf.getAttribute("Id") || "").replace(/\D/g, ""), nota: txt(tag(inf, "ide"), "nNF"), supplier: txt(tag(inf, "emit"), "xFant") || txt(tag(inf, "emit"), "xNome"),
-    total: val(tag(inf, "ICMSTot"), "vNF"), items };
+    total: val(tag(inf, "ICMSTot"), "vNF"), items, dups };
 }

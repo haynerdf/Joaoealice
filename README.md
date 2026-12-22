@@ -71,7 +71,10 @@ endereço), **Frete** (CEP de origem, frete grátis, entrega local) e **Clientes
 
 **Aplicativo Preços** (`/precos/`, separado do painel, instalável no celular, mesmo login de administrador): lê o XML da nota fiscal ou o custo digitado e calcula o preço de venda pelo pior caso (cartão em 10x),
 somando Simples Nacional, comissão, despesas fixas ÷ faturamento e lucro. Guarda histórico e baixa a lista para lançar no Unitec; não muda os
-produtos do site. Requer a migração `016`. Os números da loja ficam só no banco: **não os escreva neste repositório, que é público**.
+produtos do site. Requer a migração `016`.
+**Contas a pagar** (mesmo aplicativo): ao ler o XML, os boletos (`cobr/dup`) entram em ordem de vencimento; também dá para digitar contas. O aviso
+3 dias antes chega por notificação: migração `017` (agendada às 8h07 de Palmas) e função `pay-alerts`, publicada com *verify JWT* desligado porque
+ela mesma confere o administrador ou o segredo do agendador. Os números da loja ficam só no banco: **não os escreva neste repositório, que é público**.
 
 **Primeiro acesso (uma vez):**
 1. Supabase → Authentication → Users → *Add user* (e-mail e senha, marcando *Auto Confirm User*).
