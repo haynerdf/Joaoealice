@@ -12,6 +12,6 @@ description: Use quando o usuário mandar foto de produto/etiqueta da loja João
 
 ## Passos
 1. Leia a etiqueta: código (`Cód`), descrição e preço (R$ … UN). Se ilegível, pergunte.
-2. O Unitec roda no computador da loja. Verifique se há computador conectado (`list_computer_folders` / computer use). Sem acesso, **não grave nada em outro lugar**: diga o que falta e passe ao usuário o passo a passo no Unitec:
+2. O Unitec é um **programa instalado** (desktop) no computador da loja, não tem versão web. Só dá para operar com controle do computador (computer use) numa conversa aberta no app Claude desse computador. Verifique se há computador conectado (`list_computer_folders` / computer use). Sem acesso, **não grave nada em outro lugar**: diga o que falta e passe ao usuário o passo a passo no Unitec:
    - Cadastro de Produtos → buscar por Código Interno (ex.: 681) → confirmar descrição → acertar estoque para a quantidade informada (ajuste/acerto de estoque) → salvar.
 3. Confirme ao usuário: código, descrição, preço e quantidade.
