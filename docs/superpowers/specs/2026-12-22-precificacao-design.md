@@ -1,4 +1,4 @@
-# Precificação no painel: desenho
+# Aplicativo Preços: desenho
 
 **Objetivo:** a loja envia o XML da nota (ou digita o custo) e recebe o preço de venda que cobre Simples Nacional,
 cartão, comissão e despesas fixas e ainda deixa o lucro desejado.
@@ -12,7 +12,7 @@ cartão, comissão e despesas fixas e ainda deixa o lucro desejado.
 - Cartão em n vezes = MDR + (1 − MDR) × antecipação × (n + 1) ÷ 2.
 - Preço = custo ÷ (1 − soma dos percentuais), arredondado para cima com final ,90.
 
-**Abordagens:** (1) aba no painel atual, escolhida: já tem login e banco; (2) aplicativo separado: outro login e outra hospedagem; (3) planilha: não lê nota nem guarda histórico com segurança.
+**Abordagens:** (1) aba no painel atual; (2) aplicativo separado em `/precos/`, instalável no celular, com o login e o banco que já existem: **escolhido pelo lojista**; (3) planilha: não lê nota nem guarda histórico com segurança.
 
 **Fora do escopo:** gravar no Unitec, mudar preços do site, ler PDF ou foto.
 

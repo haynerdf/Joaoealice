@@ -7,13 +7,11 @@ import * as settings from "./settings.js";
 import * as orders from "./orders.js";
 import * as customers from "./customers.js";
 import * as reviews from "./reviews.js";
-import * as pricing from "./pricing.js";
 
 const app = $("#app");
 const TABS = [
   ["pedidos", "Pedidos", (el) => orders.render(el)],
   ["produtos", "Produtos", (el) => products.render(el)],
-  ["precificacao", "Precificação", (el) => pricing.render(el)],
   ["avaliacoes", "Avaliações", (el) => reviews.render(el)],
   ["categorias", "Categorias", (el) => categories.render(el)],
   ["loja", "Loja", (el) => settings.renderStore(el)],

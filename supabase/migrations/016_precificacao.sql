@@ -1,5 +1,5 @@
--- 016: precificação (aba do painel). Só administradores leem ou gravam: custos e despesas não são públicos.
--- Os valores da loja NÃO ficam neste arquivo (o repositório é público); são preenchidos no painel, em Precificação → Configurações.
+-- 016: precificação (aplicativo /precos/). Só administradores leem ou gravam: custos e despesas não são públicos.
+-- Os valores da loja NÃO ficam neste arquivo (o repositório é público); são preenchidos no aplicativo, em Configurações.
 create table if not exists public.pricing_config (
   id int primary key default 1 check (id = 1),
   data jsonb not null default '{}'::jsonb,

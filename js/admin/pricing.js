@@ -1,4 +1,4 @@
-// Aba Precificação: nota fiscal (XML) ou custo digitado → preço de venda. Não altera produtos do site nem o Unitec.
+// Tela do aplicativo Preços: nota fiscal (XML) ou custo digitado → preço de venda. Não altera produtos do site nem o Unitec.
 import * as db from "./client.js";
 import { $, $$, esc, toast, busy, when, enc } from "./ui.js";
 import { money } from "../utils.js";

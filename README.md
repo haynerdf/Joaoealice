@@ -69,7 +69,7 @@ Abra `.../admin.html` (a página não é indexada pelos buscadores). Abas: **Ped
 (preço, tamanhos, fotos, medidas do frete, ocultar/esgotado/destaque), **Categorias** (menu e submenus), **Loja** (textos, contato,
 endereço), **Frete** (CEP de origem, frete grátis, entrega local) e **Clientes** (CPF aparece mascarado; "Mostrar CPF" é para nota fiscal).
 
-**Precificação** (aba do painel): lê o XML da nota fiscal ou o custo digitado e calcula o preço de venda pelo pior caso (cartão em 10x),
+**Aplicativo Preços** (`/precos/`, separado do painel, instalável no celular, mesmo login de administrador): lê o XML da nota fiscal ou o custo digitado e calcula o preço de venda pelo pior caso (cartão em 10x),
 somando Simples Nacional, comissão, despesas fixas ÷ faturamento e lucro. Guarda histórico e baixa a lista para lançar no Unitec; não muda os
 produtos do site. Requer a migração `016`. Os números da loja ficam só no banco: **não os escreva neste repositório, que é público**.
 

@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const FOTO = process.env.FOTO || path.join(__dirname, 'foto-teste.png');
 const mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
-const srv = http.createServer((q,s)=>{ let p=decodeURIComponent(q.url.split('?')[0]); if(p==='/')p='/index.html'; const f=path.join(ROOT,p);
+const srv = http.createServer((q,s)=>{ let p=decodeURIComponent(q.url.split('?')[0]); if(p.endsWith('/'))p+='index.html'; const f=path.join(ROOT,p);
   fs.readFile(f,(e,d)=>{ if(e){s.writeHead(404);s.end();return;} s.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'}); s.end(d);});}).listen(8766);
 const SB='https://wyfkfqeyrddxuzdftqsu.supabase.co';
 const db = {
@@ -147,7 +147,11 @@ const calls=[]; const errors=[]; let admin=false;
 
   // Precificação (números fictícios)
   const card=()=>pg.locator('.pritem');
-  await pg.click('[data-t=precificacao]'); await pg.waitForSelector('#prCfg');
+  t('precificação: fora do painel do site', (await pg.locator('.tabs').textContent()).includes('Produtos') && !(await pg.locator('.tabs').textContent()).includes('Precifica'));
+  await pg.evaluate(()=>localStorage.clear()); await pg.goto('http://localhost:8766/precos/'); await pg.waitForSelector('#lf');
+  await pg.fill('[name=email]','dona@loja.com'); await pg.fill('[name=password]','certa'); admin=false; await pg.click('#lb'); await pg.waitForFunction(()=>document.querySelector('#le')?.textContent.includes('não tem acesso')); t('aplicativo Preços: só administrador entra', true);
+  admin=true; await pg.fill('[name=email]','dona@loja.com'); await pg.fill('[name=password]','certa'); await pg.click('#lb'); await pg.waitForSelector('#prCfg');
+  const man=await pg.evaluate(async()=>(await fetch(document.querySelector('[rel=manifest]').href)).json()); t('aplicativo Preços: instalável no celular', man.display==='standalone' && man.icons.every(i=>fs.existsSync(path.join(ROOT,'precos',i.src))));
   t('precificação: sem configurar, abre as Configurações', true);
   await pg.fill('#prCfg [name=revenue]','100.000'); await pg.click('#prCfgSave'); t('precificação: avisa o que falta', (await pg.textContent('#prCfg .formerr')).includes('despesas fixas'));
   await pg.fill('[data-fn]','Aluguel'); await pg.fill('[data-fv]','10.000,00'); await pg.fill('#prCfg [name=commission]','1'); await pg.fill('#prCfg [name=anticipation]','1');
@@ -173,6 +177,8 @@ const calls=[]; const errors=[]; let admin=false;
   await pg.click('[data-v=historico]'); await pg.waitForSelector('#prQ'); await pg.fill('#prQ','681'); t('precificação: busca por código', (await pg.locator('#prH .item').count())===1);
   await pg.click('#prH [data-del]'); await pg.waitForFunction(()=>!document.querySelector('#prH .item')); t('precificação: excluir do histórico', db.pricing_items.length===2);
   t('precificação: não mexe nos produtos do site', !calls.slice(calls.findIndex(c=>/pricing_config/.test(c[1]))).some(c=>c[0]!=='GET'&&/\/products/.test(c[1])));
+
+  await pg.goto('http://localhost:8766/admin.html');
 
   // Sessão
   await pg.screenshot({path:'/tmp/jea-shot-admin.png'});
