@@ -50,3 +50,22 @@ details>summary{cursor:pointer;font-weight:600;color:var(--blue-d);margin-top:8p
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .chips button{border:2px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font-weight:600;font-size:13px}
 .chips button[aria-pressed="true"]{background:var(--pink-d);border-color:var(--pink-d);color:#fff}
+/* Precificação */
+.prhead{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.prhead b,.prhead small{display:block;overflow-wrap:anywhere}.prhead small{color:var(--muted)}
+.prgrid{display:grid;grid-template-columns:1.3fr .8fr 1fr;gap:10px;align-items:end;margin-bottom:10px}
+.prgrid input,.prfix input,.prfees input{width:100%;min-width:0}
+.prgrid [data-k=price]{font-weight:600;border-color:var(--pink-d)}
+.pane input[aria-invalid=true]{border-color:#b4233f}
+.prsum{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:14px;align-items:center}
+.prcols{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin-top:10px}
+.prtab{width:100%;border-collapse:collapse;font-size:14px;align-self:start}
+.prtab caption{text-align:left;font-weight:600;padding-bottom:4px}
+.prtab th{font-weight:400;text-align:left;color:var(--muted);padding:5px 0;border-top:1px solid var(--line)}
+.prtab td{text-align:right;padding:5px 0 5px 10px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prtab .neg{color:#b4233f}
+.item .txt b.prinl{display:inline;color:var(--text)}
+.prfix{display:grid;grid-template-columns:1fr 130px 32px;gap:8px;margin-bottom:8px}
+.prfix input{height:44px;border:2px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:#fff;color:var(--text)}
+.prfees{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;align-items:end}
+@media(max-width:560px){.prcols{grid-template-columns:1fr}.prgrid{grid-template-columns:1fr 1fr}.prgrid label:first-child{grid-column:1/-1}}

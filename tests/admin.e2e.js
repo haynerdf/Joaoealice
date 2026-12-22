@@ -14,6 +14,7 @@ const db = {
   products:[{id:'p1',name:'VESTIDO NATAL',ref:'2',price:89.99,old_price:0,cat:'c1',sizes:'2,4',emoji:'',desc:'Lindo',featured:true,active:true,sold_out:false,img:'',weight_kg:0.5,height_cm:6,width_cm:22,length_cm:28},
             {id:'p2',name:'ROUPEIRO',ref:'',price:0,old_price:0,cat:'c2',sizes:'',emoji:'🧸',desc:'',featured:false,active:false,sold_out:false,img:'',weight_kg:45,height_cm:180,width_cm:100,length_cm:50}],
   orders:[{id:1001,customer_id:'u1',customer:{nome:'Maria Souza',whatsapp:'63999341818',email:'m@e.com',endereco:'Rua A',numero:'1',bairro:'Centro',cidade:'Palmas',uf:'TO',cep:'77006016',cpf_mask:'***.***.247-**'},items:[{id:'p1',name:'VESTIDO NATAL',size:'4',qty:2,price:89.99}],subtotal:179.98,shipping:{code:'motoboy',name:'Entrega local (motoboy)'},shipping_price:10,total:189.98,status:'novo',created_at:'2026-12-10T15:00:00Z'}],
+  pricing_config:[{id:1,data:{}}], pricing_items:[],
   reviews:[{id:'r1',product_id:'p1',nome:'Maria S.',rating:5,comment:'Lindo!',approved:false,created_at:'2026-12-01T10:00:00Z'},{id:'r2',product_id:'p1',nome:'Joana',rating:2,comment:'',approved:true,created_at:'2026-11-30T10:00:00Z'}],
   customers:[{id:'u1',nome:'Maria Souza',email:'m@e.com',whatsapp:'63999341818',cep:'77006016',endereco:'Rua A',numero:'1',complemento:'',bairro:'Centro',cidade:'Palmas',uf:'TO',cpf_mask:'***.***.247-**',created_at:'2026-12-10T15:00:00Z'}],
 };
@@ -37,7 +38,7 @@ const calls=[]; const errors=[]; let admin=false;
     const t=p.replace('/rest/v1/','');
     if(db[t]){
       if(m==='GET'){ let rows=db[t]; const id=u.searchParams.get('id'); if(id?.startsWith('eq.')) rows=rows.filter(x=>String(x.id)===id.slice(3)); return send(rows); }
-      if(m==='POST'){ db[t].push(pd); return send([pd],201); }
+      if(m==='POST'){ const add=[].concat(pd); if(t==='pricing_items') add.forEach((x,k)=>{x.id='h'+(db[t].length+k); x.created_at='2026-12-20T10:00:00Z';}); db[t].push(...add); return send(add,201); }
       if(m==='PATCH'){ const id=u.searchParams.get('id').slice(3); const row=db[t].find(x=>String(x.id)===id); if(!row) return send([]); Object.assign(row,pd); return send([row]); }
       if(m==='DELETE'){ const id=u.searchParams.get('id').slice(3); const i=db[t].findIndex(x=>String(x.id)===id); if(i<0) return send([]); const [x]=db[t].splice(i,1); return send([x]); }
     }
@@ -143,6 +144,35 @@ const calls=[]; const errors=[]; let admin=false;
   t('cliente com CPF mascarado', (await pg.textContent('#pane')).includes('***.***.247-**'));
   await pg.click('[data-show]'); await pg.waitForFunction(()=>document.querySelector('[data-cpf]').textContent.includes('529.982.247-25'));
   t('Mostrar CPF chama a função protegida', !!last('POST',/admin_customer_cpf/));
+
+  // Precificação (números fictícios)
+  const card=()=>pg.locator('.pritem');
+  await pg.click('[data-t=precificacao]'); await pg.waitForSelector('#prCfg');
+  t('precificação: sem configurar, abre as Configurações', true);
+  await pg.fill('#prCfg [name=revenue]','100.000'); await pg.click('#prCfgSave'); t('precificação: avisa o que falta', (await pg.textContent('#prCfg .formerr')).includes('despesas fixas'));
+  await pg.fill('[data-fn]','Aluguel'); await pg.fill('[data-fv]','10.000,00'); await pg.fill('#prCfg [name=commission]','1'); await pg.fill('#prCfg [name=anticipation]','1');
+  for(let i=1;i<=10;i++) await pg.fill(`#prCfg [name=c${i}]`,'2'); await pg.click('#prCfgSave'); await pg.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Configurações salvas'));
+  const pc=db.pricing_config[0].data; t('precificação: "100.000" é cem mil', pc.revenue===100000 && pc.fixed[0].value===10000 && pc.credit.length===10);
+  await pg.click('[data-v=calcular]'); await pg.fill('#prAdd [name=name]','VESTIDO <b>X'); await pg.fill('#prAdd [name=cost]','30'); await pg.fill('#prAdd [name=qty]','2'); await pg.click('#prAdd .btn');
+  // 10% fixo + 8,825% Simples + 1% comissão + 7,39% cartão + 15% lucro = 42,215% → 51,92; 51,90 não cobre, então 52,90
+  t('precificação: custo digitado vira preço', (await card().first().locator('[data-k=price]').inputValue())==='52,90' && (await card().first().textContent()).includes('VESTIDO <b>X'));
+  await card().first().locator('[data-k=qty]').fill('4'); t('precificação: mudar peças mantém o custo digitado', (await card().first().textContent()).replace(/\s/g,' ').includes('Custo R$ 30,00'));
+  await card().first().locator('[data-k=price]').fill('35'); t('precificação: preço baixo mostra prejuízo', (await card().first().textContent()).includes('Prejuízo em 10x'));
+  await pg.setInputFiles('#prXml',{name:'nota.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF')}); await pg.waitForFunction(()=>document.querySelector('#toast').textContent.includes('não é o XML')); t('precificação: arquivo errado tem aviso claro', true);
+  const nfe=`<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe17261200000000000000550010000001231000000010"><ide><nNF>123</nNF></ide><emit><xNome>FORNECEDOR LTDA</xNome></emit>
+   <det nItem="1"><prod><cProd>A1</cProd><xProd>CONJUNTO</xProd><uCom>UN</uCom><qCom>10.0000</qCom><vProd>200.00</vProd><vFrete>10.00</vFrete><vDesc>20.00</vDesc></prod><imposto><ICMS><ICMS00><CST>00</CST></ICMS00></ICMS><IPI><IPITrib><CST>50</CST><vIPI>10.00</vIPI></IPITrib></IPI></imposto></det>
+   <det nItem="2"><prod><cProd>B2</cProd><xProd>TENIS</xProd><uCom>PR</uCom><qCom>5</qCom><vProd>250.00</vProd></prod><imposto><ICMS><ICMS10><CST>10</CST><vICMSST>50.00</vICMSST></ICMS10></ICMS><PIS><PISAliq><CST>01</CST></PISAliq></PIS></imposto></det>
+   <total><ICMSTot><vNF>500.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+  await pg.setInputFiles('#prXml',{name:'n.xml',mimeType:'text/xml',buffer:Buffer.from(nfe)}); await pg.waitForFunction(()=>document.querySelectorAll('.pritem').length===3);
+  const tx=(await pg.locator('#prList').textContent()).replace(/\s/g,' '); t('precificação: XML soma frete, IPI e ST e tira desconto', tx.includes('Custo R$ 20,00') && tx.includes('Custo R$ 60,00'));
+  t('precificação: ICMS-ST marcado só no item certo', !(await card().nth(1).locator('[data-k=st]').isChecked()) && await card().nth(2).locator('[data-k=st]').isChecked());
+  await card().nth(1).locator('[data-k=code]').fill('681'); await card().nth(1).locator('summary').click(); await pg.screenshot({path:'/tmp/jea-shot-preco.png',fullPage:true});
+  t('precificação: cabe na tela do celular', await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const dl=pg.waitForEvent('download'); await pg.click('#prCsv'); const csv=fs.readFileSync(await (await dl).path(),'utf8'); t('precificação: lista para o Unitec', csv.includes('"681";"CONJUNTO";"A1";"123";"10";"20,00"'));
+  await pg.click('#prSave'); await pg.waitForFunction(()=>!document.querySelector('.pritem')); t('precificação: salva no histórico', db.pricing_items.length===3 && db.pricing_items[1].code==='681' && db.pricing_items[0].price===35);
+  await pg.click('[data-v=historico]'); await pg.waitForSelector('#prQ'); await pg.fill('#prQ','681'); t('precificação: busca por código', (await pg.locator('#prH .item').count())===1);
+  await pg.click('#prH [data-del]'); await pg.waitForFunction(()=>!document.querySelector('#prH .item')); t('precificação: excluir do histórico', db.pricing_items.length===2);
+  t('precificação: não mexe nos produtos do site', !calls.slice(calls.findIndex(c=>/pricing_config/.test(c[1]))).some(c=>c[0]!=='GET'&&/\/products/.test(c[1])));
 
   // Sessão
   await pg.screenshot({path:'/tmp/jea-shot-admin.png'});

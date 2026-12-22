@@ -2,6 +2,6 @@
   "name": "joao-e-alice-site",
   "private": true,
   "description": "Loja virtual João e Alice Kids (site estático + Supabase)",
-  "scripts": { "test": "node tests/e2e.js && node tests/admin.e2e.js", "check": "for f in js/*.js; do node --check $f || exit 1; done" },
+  "scripts": { "test": "node tests/pricing.test.js && node tests/e2e.js && node tests/admin.e2e.js", "check": "for f in js/*.js js/admin/*.js; do node --check $f || exit 1; done" },
   "devDependencies": { "playwright": "^1.48.0" }
 }
