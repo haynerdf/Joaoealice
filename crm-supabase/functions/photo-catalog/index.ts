@@ -222,7 +222,8 @@ async function searchPhotos(instIds: string[], convId: string, item: string, col
     if (size && p.size && p.size !== size) continue;                                   // outra idade
     if (gender && p.gender && p.gender !== 'unissex' && p.gender !== gender) continue; // menino x menina
     const colorMatch = colors.length > 0 && colors.some((c) => (p.colors ?? []).includes(c));
-    const score = (colorMatch ? 4 : 0) + (size && p.size === size ? 3 : 0) + (p.price ? 1 : 0);
+    const mainColor = colors.length > 0 && colors.includes(p.colors?.[0]); // a cor PRINCIPAL da peça é a pedida
+    const score = (mainColor ? 6 : colorMatch ? 3 : 0) + (size && p.size === size ? 3 : 0) + (p.price ? 1 : 0);
     scored.push({ ...p, colorMatch, score });
   }
   scored.sort((a, b) => b.score - a.score || +new Date(b.sent_at) - +new Date(a.sent_at));
