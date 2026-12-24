@@ -93,8 +93,18 @@ async function markDeleted(admin: SupabaseClient, externalId: string) {
     .eq('external_id', externalId).is('deleted_at', null);
 }
 
+/** Miniatura JPEG do WhatsApp em base64, venha ela como texto, Buffer serializado ou objeto de bytes. */
+// deno-lint-ignore no-explicit-any
+function thumbB64(th: any): string | null {
+  if (!th) return null;
+  if (typeof th === 'string') return th.length > 100 ? th : null;
+  const arr = Array.isArray(th) ? th : Array.isArray(th.data) ? th.data
+    : typeof th === 'object' ? Object.keys(th).filter((k) => /^\d+$/.test(k)).sort((a, b) => +a - +b).map((k) => th[k]) : null;
+  return arr && arr.length > 100 ? Buffer.from(arr).toString('base64') : null;
+}
+
 export async function ingestEvolutionEvent(
-  admin: SupabaseClient, instanceId: string, body: any, opts: { fetchBase64?: FetchBase64; source?: string } = {},
+  admin: SupabaseClient, instanceId: string, body: any, opts: { fetchBase64?: FetchBase64; fetchRecord?: (key: any) => Promise<any>; source?: string } = {},
 ) {
   const event = String(body?.event ?? '').toLowerCase().replace(/_/g, '.');
   const first = Array.isArray(body?.data) ? body.data[0] : body?.data;
@@ -219,10 +229,16 @@ export async function ingestEvolutionEvent(
         const got = await opts.fetchBase64({ key: { id: ctx.stanzaId, remoteJid: 'status@broadcast', participant: ctx.participant, fromMe: true }, message: qm }).catch(() => null);
         if (got?.base64) { statusB64 = got.base64; mediaMsg = { mimetype: got.mimetype ?? 'image/jpeg' }; }
       }
-      if (!statusB64) {
-        const th = qMedia.jpegThumbnail;
-        statusB64 = typeof th === 'string' ? th : th?.data ? Buffer.from(th.data).toString('base64') : null;
+      if (!statusB64) statusB64 = thumbB64(qMedia.jpegThumbnail);
+      // Sem miniatura no evento (comum em status de vídeo): busca a própria mensagem na Evolution,
+      // que guarda a miniatura do status respondido
+      if (!statusB64 && opts.fetchRecord) {
+        const rec = await opts.fetchRecord(d.key).catch(() => null);
+        const rctx = rec?.contextInfo ?? rec?.message?.extendedTextMessage?.contextInfo ?? null;
+        const rq = rctx?.quotedMessage ? unwrap(rctx.quotedMessage) : null;
+        statusB64 = thumbB64((rq?.imageMessage ?? rq?.videoMessage)?.jpegThumbnail);
       }
+      if (!statusB64) { media_type = null; mediaMsg = null; } // sem imagem: fica só o texto (nada de quadro vazio)
     }
   }
 

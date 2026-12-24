@@ -40,6 +40,20 @@ function fetchBase64For(instanceKey: string) {
     return j?.base64 ? { base64: j.base64, mimetype: j.mimetype } : null;
   };
 }
+// Busca na Evolution a mensagem guardada (com a miniatura do status que o cliente respondeu)
+function fetchRecordFor(instanceKey: string) {
+  return async (key: any) => {
+    const c = await evoConfig();
+    if (!c.url || !key?.id) return null;
+    const r = await fetch(`${c.url}/chat/findMessages/${instanceKey}`, {
+      method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ where: { key: { id: key.id } } }),
+    });
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => null);
+    return j?.messages?.records?.[0] ?? null;
+  };
+}
 async function callFn(fn: string, payload: Record<string, unknown>) {
   try {
     if (!syncToken) syncToken = String((await admin.rpc('get_app_config')).data?.sync_token ?? '');
@@ -66,7 +80,7 @@ Deno.serve(async (req) => {
   if (!token || token !== instance.webhook_token) return new Response('unauthorized', { status: 401 });
 
   try {
-    const result: any = await ingestEvolutionEvent(admin, instance.id, body, { fetchBase64: fetchBase64For(instanceKey) });
+    const result: any = await ingestEvolutionEvent(admin, instance.id, body, { fetchBase64: fetchBase64For(instanceKey), fetchRecord: fetchRecordFor(instanceKey) });
     // Robô de atendimento inicial: só para mensagem nova de cliente em número com o robô ligado
     const d = Array.isArray(body.data) ? body.data[0] : body.data;
     if (result.handled === 'message' && !d?.key?.fromMe && !result.group && 'conversation_id' in result) {

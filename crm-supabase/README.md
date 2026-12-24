@@ -144,3 +144,10 @@ foto não estiver na central); se é texto/áudio, "↩️ Respondendo a: “…
   `test` manda teste para o usuário logado. Recebe quem enxerga o número; conversa com atendente → só ele e gerentes.
 - `atendimento/sw.js` mostra a notificação (agrupada por conversa) e abre o app ao tocar.
 - iPhone: só com o app instalado na Tela de Início (iOS 16.4+).
+
+## Fotos de perfil e miniatura de status de vídeo (24/12)
+- `contacts.avatar_url` (migração 009): a função `contact-avatars` (pg_cron a cada 5 min, 40 contatos por vez)
+  busca a foto no WhatsApp (`/chat/fetchProfilePictureUrl`), guarda em `whatsapp-media/avatars/` e reverifica a cada 7 dias.
+  O avatar da central (componente `Ot`, prop `photo`) mostra a foto por cima das iniciais.
+- Resposta a status de VÍDEO: a miniatura agora é lida de qualquer formato do evento e, se faltar, da mensagem guardada
+  na Evolution (`fetchRecord` → `/chat/findMessages`). Sem miniatura → fica só o texto (sem quadro vazio).
