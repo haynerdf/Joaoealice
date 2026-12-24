@@ -30,7 +30,10 @@ Deno.serve(async (req) => {
   const hours = Math.min(Math.max(Number(params.hours ?? 1), 0.05), 24 * 7);
   const limit = Math.min(Math.max(Number(params.limit ?? 40), 1), 200); // máx. de mensagens gravadas por execução
   const now = new Date();
-  const since = new Date(now.getTime() - hours * 3600_000);
+  // Nunca traz de volta o período que o dono mandou apagar (private.app_config.history_cutoff)
+  const cutoff = cfg.history_cutoff ? new Date(String(cfg.history_cutoff)) : null;
+  let since = new Date(now.getTime() - hours * 3600_000);
+  if (cutoff && since < cutoff) since = cutoff;
   const deadline = Date.now() + 100_000;
 
   const { data: instances } = await admin.from('whatsapp_instances').select('id, api_instance_key, status');
@@ -51,6 +54,7 @@ Deno.serve(async (req) => {
         const recs: any[] = res?.messages?.records ?? [];
         for (const r of recs) {
           if (!r?.key?.id) continue;
+          if (cutoff && Number(r.messageTimestamp) * 1000 < cutoff.getTime()) continue;
           const ids = chatIds(r.key);
           if (!ids.skip || (ids.group && groups.has(ids.group))) byId.set(r.key.id, r);
         }

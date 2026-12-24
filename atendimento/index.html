@@ -56,6 +56,8 @@
       @keyframes jea-pulse { 50% { opacity: .5; } } .animate-pulse { animation: jea-pulse 2s cubic-bezier(.4,0,.6,1) infinite; }
       .w-40 { width: 10rem; } .h-40 { height: 10rem; }
       /* Sugestão de fotos: fileira que rola para o lado, sem alargar a tela */
+      /* Fotos da conversa abrem em tela cheia ao tocar */
+      img.max-h-64, .jea-sug-card img { cursor: zoom-in; }
       .jea-sug-row { display: flex; gap: 8px; overflow-x: auto; max-width: 100%; padding-bottom: 4px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
       .jea-sug-card { flex: 0 0 136px; width: 136px; scroll-snap-align: start; overflow: hidden; border-radius: 8px; border: 1px solid #fde68a; background: #fff; }
       /* Tela presa como aplicativo: sem zoom, sem rolar a página, altura = área visível (teclado incluído) */

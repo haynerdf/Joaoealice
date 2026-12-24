@@ -107,3 +107,13 @@ ao tocar no campo de 14 px e a tela "abria"), página fixa sem rolar, altura da 
 ## Atualização automática (24/12)
 A central busca a cada 20 s (e ao voltar para a tela / reconectar) as mensagens dos últimos 30 min e as 80 conversas
 mais recentes, além do tempo real. Não recarrega a página: não perde a conversa aberta nem o texto digitado.
+
+## Fotos em tela cheia (24/12)
+Tocar em qualquer foto da conversa (recebida, enviada, figurinha ou da sugestão) abre em tela cheia
+(`jeaAudio.openPhoto`); um toque na foto amplia onde tocou, × / toque fora / Esc fecha, "Abrir original" abre o arquivo.
+
+## Grupos: observação
+A Evolution tinha `groupsIgnore: true` nos 3 números, então nenhum grupo chegava. Em 24/12 foi desligado
+(`groupsIgnore: false`) só em joaoalice-taquaralto e joaoalice-outlet, que têm os grupos de stories.
+A central ignora todos os grupos que não estão em `whatsapp_groups`.
+`private.app_config.history_cutoff` (23/12 00:00) impede a sincronização de trazer de volta o que foi apagado.

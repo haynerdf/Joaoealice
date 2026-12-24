@@ -348,4 +348,51 @@ function statusBtn(el, url, content, id) {
   };
 }
 
-window.jeaAudio = { player, mic, sugest, statusBtn };
+/* ------------------------------------------------------------------ ver foto em tela cheia */
+function openPhoto(src) {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.94);display:flex;flex-direction:column';
+  ov.innerHTML = `
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:10px;padding-top:max(10px,env(safe-area-inset-top))">
+      <a data-dl href="${esc(src)}" target="_blank" rel="noreferrer" style="color:#fff;background:rgba(255,255,255,.15);border-radius:999px;padding:8px 14px;font-size:14px;text-decoration:none">Abrir original</a>
+      <button type="button" data-x style="color:#fff;background:rgba(255,255,255,.15);border-radius:999px;width:40px;height:40px;font-size:22px;line-height:1" aria-label="Fechar">×</button>
+    </div>
+    <div data-box style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch">
+      <img src="${esc(src)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;touch-action:pan-x pan-y">
+    </div>
+    <div style="color:#cbd5e1;text-align:center;font-size:12px;padding:8px 8px max(10px,env(safe-area-inset-bottom))">Toque na foto para ampliar · toque fora para fechar</div>`;
+  const img = ov.querySelector('img'), box = ov.querySelector('[data-box]');
+  let zoom = false;
+  img.onclick = (e) => {
+    e.stopPropagation();
+    zoom = !zoom;
+    if (zoom) {
+      const rect = img.getBoundingClientRect();
+      const fx = (e.clientX - rect.left) / rect.width, fy = (e.clientY - rect.top) / rect.height;
+      img.style.maxWidth = 'none'; img.style.maxHeight = 'none';
+      img.style.width = Math.max(img.naturalWidth, rect.width * 2.5) + 'px'; img.style.cursor = 'zoom-out';
+      box.style.alignItems = 'flex-start'; box.style.justifyContent = 'flex-start';
+      requestAnimationFrame(() => { box.scrollLeft = fx * box.scrollWidth - box.clientWidth / 2; box.scrollTop = fy * box.scrollHeight - box.clientHeight / 2; });
+    } else {
+      img.style.width = ''; img.style.maxWidth = '100%'; img.style.maxHeight = '100%'; img.style.cursor = 'zoom-in';
+      box.style.alignItems = 'center'; box.style.justifyContent = 'center';
+    }
+  };
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  ov.querySelector('[data-x]').onclick = close;
+  box.onclick = (e) => { if (e.target === box) close(); };
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(ov);
+}
+// Qualquer foto da conversa (recebida, enviada, figurinha ou sugestão) abre em tela cheia
+document.addEventListener('click', (e) => {
+  const img = e.target instanceof Element ? e.target.closest('img') : null;
+  if (!img || img.closest('[data-box]')) return;
+  const inChat = img.classList.contains('max-h-64') || img.closest('.jea-sug-card');
+  if (!inChat || !img.src) return;
+  e.preventDefault(); e.stopPropagation();
+  openPhoto(img.currentSrc || img.src);
+}, true);
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto };
