@@ -135,3 +135,12 @@ foto não estiver na central); se é texto/áudio, "↩️ Respondendo a: “…
   `send-message` repassa à Evolution `quoted:{key}` (a Evolution busca a original, com miniatura). Na central a
   resposta aparece com a foto/texto marcado ("↩️ Sobre esta foto…" / "↩️ Respondendo a…").
 - Topo e tela de entrar usam a logo oficial (`atendimento/assets/jea-logo.png`, gerada de `assets/logo.png`).
+
+## Notificações no celular (24/12)
+- Sininho 🔕/🔔 ao lado da logo: pede permissão, inscreve o aparelho (Web Push) e grava em `push_subscriptions`
+  (migração 008). Tocar com 🔔 manda uma notificação de teste.
+- `push-notify` (Edge Function, verify_jwt=false): `key` devolve a chave pública VAPID (o par é criado uma vez pela
+  própria função e fica em `private.app_config`); `notify` é chamada pelo webhook a cada mensagem de cliente;
+  `test` manda teste para o usuário logado. Recebe quem enxerga o número; conversa com atendente → só ele e gerentes.
+- `atendimento/sw.js` mostra a notificação (agrupada por conversa) e abre o app ao tocar.
+- iPhone: só com o app instalado na Tela de Início (iOS 16.4+).

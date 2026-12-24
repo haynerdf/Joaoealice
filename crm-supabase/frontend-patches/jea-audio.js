@@ -475,4 +475,105 @@ function reply(m) {
   setTimeout(() => ta.focus(), 30);
 }
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply };
+/* ------------------------------------------------------------------ notificações no celular (Web Push) */
+function userId() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (/^sb-.*-auth-token$/.test(k)) return JSON.parse(localStorage.getItem(k))?.user?.id ?? null;
+    }
+  } catch { /* */ }
+  return null;
+}
+const b64ToBytes = (b64) => {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+};
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+async function saveSubscription(sub) {
+  const token = accessToken(), uid = userId();
+  if (!token || !uid) throw new Error('Entre na central primeiro.');
+  const j = sub.toJSON();
+  const r = await fetch(`${SB_URL}/rest/v1/push_subscriptions?on_conflict=endpoint`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent.slice(0, 200) }),
+  });
+  if (!r.ok && r.status !== 409) throw new Error(`Falha ao salvar (${r.status})`);
+}
+async function currentSub() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.getRegistration('./');
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function enablePush() {
+  if (!pushSupported()) {
+    if (isIOS() && !installed()) throw new Error('No iPhone, as notificações só funcionam com o app instalado na Tela de Início (Safari → Compartilhar → Adicionar à Tela de Início). Abra pelo ícone e toque no sininho de novo.');
+    throw new Error('Este navegador não aceita notificações. Use o Chrome (Android) ou o app instalado (iPhone).');
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('As notificações foram bloqueadas. Libere nas configurações do celular: Notificações → Atendimento JA.');
+  const reg = (await navigator.serviceWorker.getRegistration('./')) || (await navigator.serviceWorker.register('./sw.js'));
+  await navigator.serviceWorker.ready;
+  const k = await fetch(`${SB_URL}/functions/v1/push-notify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY }, body: '{"action":"key"}',
+  }).then((r) => r.json());
+  if (!k?.publicKey) throw new Error('Servidor de notificações indisponível. Tente de novo.');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(k.publicKey) });
+  await saveSubscription(sub);
+  await testPush();
+}
+async function testPush() {
+  await fetch(`${SB_URL}/functions/v1/push-notify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` }, body: '{"action":"test"}',
+  });
+}
+function toast(msg, ms = 4500) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:92vw;background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+async function paintBell(btn) {
+  const on = pushSupported() && Notification.permission === 'granted' && !!(await currentSub().catch(() => null));
+  btn.textContent = on ? '🔔' : '🔕';
+  btn.title = on ? 'Notificações ligadas — toque para testar' : 'Ativar notificações no celular';
+  btn.dataset.on = on ? '1' : '';
+  btn.style.background = on ? '#ecfdf5' : '#fdf2f8';
+}
+function mountBell() {
+  const logo = document.querySelector('img.jea-logo:not(.mb-3)');
+  if (!logo || document.querySelector('.jea-bell')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'jea-bell';
+  btn.style.cssText = 'margin-left:6px;width:34px;height:34px;border-radius:999px;font-size:17px;line-height:34px;text-align:center;flex-shrink:0;border:1px solid #e2e8f0';
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      if (btn.dataset.on) { await testPush(); toast('Notificação de teste enviada. Deve aparecer em alguns segundos.'); }
+      else { await enablePush(); toast('Pronto! Você vai ser avisado quando chegar mensagem de cliente.'); }
+    } catch (e) { toast(String(e?.message ?? e), 8000); }
+    btn.disabled = false;
+    paintBell(btn);
+  };
+  const box = logo.parentElement;
+  box.appendChild(btn);
+  paintBell(btn);
+}
+async function refreshSubscription() {
+  try {
+    if (!pushSupported() || Notification.permission !== 'granted' || !accessToken()) return;
+    const sub = await currentSub();
+    if (sub) await saveSubscription(sub); // o celular pode ter trocado o endereço
+  } catch { /* */ }
+}
+setInterval(mountBell, 1500);
+setTimeout(refreshSubscription, 4000);
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush };

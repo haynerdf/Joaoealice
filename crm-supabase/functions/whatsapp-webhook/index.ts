@@ -76,6 +76,9 @@ Deno.serve(async (req) => {
       // Sugestão de foto para a atendente (nota interna; nunca envia ao cliente)
       // @ts-ignore EdgeRuntime existe no Supabase
       if (instance.suggest_enabled) EdgeRuntime.waitUntil(callFn('photo-catalog', { action: 'suggest', ...payload }));
+      // Notificação no celular da equipe (Web Push)
+      // @ts-ignore EdgeRuntime existe no Supabase
+      EdgeRuntime.waitUntil(callFn('push-notify', { action: 'notify', ...payload }));
     }
     return Response.json(result);
   } catch (e) {

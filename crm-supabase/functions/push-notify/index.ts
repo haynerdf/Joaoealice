@@ -1,0 +1,122 @@
+// Edge Function — notificações no celular (Web Push) quando chega mensagem de cliente.
+// Ações (POST JSON):
+//   {action:'key'}                        → chave pública VAPID (cria o par na 1ª vez; a privada fica só no banco)
+//   {action:'notify', conversation_id, external_id}  (chamada interna, ver auth.ts) → avisa a equipe
+//   {action:'test'}                       (cabeçalho Authorization do usuário)  → notificação de teste para quem pediu
+// Quem recebe: atendentes ativos que enxergam aquele número (gerente, quem não tem número fixo, ou quem é do número).
+// Se a conversa tem atendente, avisa só ele e os gerentes.
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
+import { isInternalCall } from './auth.ts';
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const SUBJECT = 'https://haynerdf.github.io/Joaoealice/atendimento/';
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+let keys: { pub: string; priv: string } | null = null;
+async function vapid() {
+  if (keys) return keys;
+  const { data: cfg } = await admin.rpc('get_app_config');
+  let pub = cfg?.vapid_public_key as string | undefined;
+  let priv = cfg?.vapid_private_key as string | undefined;
+  if (!pub || !priv) {
+    const k = webpush.generateVAPIDKeys();
+    // grava só se ainda não existir (duas execuções ao mesmo tempo ficam com o mesmo par)
+    priv = String((await admin.rpc('set_app_config_if_absent', { p_key: 'vapid_private_key', p_value: k.privateKey })).data);
+    const stored = String((await admin.rpc('set_app_config_if_absent', { p_key: 'vapid_public_key', p_value: k.publicKey })).data);
+    pub = priv === k.privateKey ? stored : String((await admin.rpc('get_app_config')).data?.vapid_public_key);
+  }
+  keys = { pub: pub!, priv: priv! };
+  webpush.setVapidDetails(SUBJECT, keys.pub, keys.priv);
+  return keys;
+}
+
+async function sendTo(userIds: string[], payload: Record<string, unknown>) {
+  if (!userIds.length) return { sent: 0, removed: 0 };
+  await vapid();
+  const { data: subs } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth').in('user_id', userIds);
+  let sent = 0, removed = 0;
+  await Promise.all((subs ?? []).map(async (s) => {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
+      sent++;
+      await admin.from('push_subscriptions').update({ last_ok_at: new Date().toISOString() }).eq('id', s.id);
+    } catch (e: any) {
+      if (e?.statusCode === 404 || e?.statusCode === 410) { // celular desinstalou / bloqueou
+        await admin.from('push_subscriptions').delete().eq('id', s.id);
+        removed++;
+      } else console.error('push error', e?.statusCode, String(e?.body ?? e).slice(0, 200));
+    }
+  }));
+  return { sent, removed };
+}
+
+function preview(m: any) {
+  const t = String(m?.content ?? '').replace(/^↩️ [^\n]*?:\s*/, '').trim();
+  if (m?.media_type === 'image') return t && t !== 'Figurinha' ? `📷 ${t}` : '📷 Foto';
+  if (m?.media_type === 'audio') return '🎤 Áudio';
+  if (m?.media_type === 'video') return '🎬 Vídeo';
+  if (m?.media_type === 'document') return `📄 ${t || 'Documento'}`;
+  return t.slice(0, 140) || 'Nova mensagem';
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const body = await req.json().catch(() => ({}));
+  const action = body.action ?? 'key';
+
+  try {
+    if (action === 'key') return json({ ok: true, publicKey: (await vapid()).pub });
+
+    if (action === 'test') {
+      const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+      const { data: u } = await admin.auth.getUser(token);
+      if (!u?.user) return json({ ok: false, error: 'unauthorized' }, 401);
+      const r = await sendTo([u.user.id], {
+        title: '🔔 Notificações ligadas', body: 'Você vai ser avisado quando chegar mensagem de cliente.',
+        tag: 'jea-teste', url: './',
+      });
+      return json({ ok: true, ...r });
+    }
+
+    if (action === 'notify') {
+      if (!(await isInternalCall(admin, req))) return json({ ok: false }, 401);
+      const convId = String(body.conversation_id ?? '');
+      const { data: conv } = await admin.from('conversations')
+        .select('id, instance_id, assigned_agent_id, contacts(name, phone, is_group), whatsapp_instances(short_name, name)')
+        .eq('id', convId).maybeSingle();
+      if (!conv || (conv as any).contacts?.is_group) return json({ ok: true, skip: 'sem conversa' });
+      let q = admin.from('messages').select('content, media_type, sender_type, created_at').eq('conversation_id', convId);
+      q = body.external_id ? q.eq('external_id', String(body.external_id)) : q.order('created_at', { ascending: false }).limit(1);
+      const { data: rows } = await q;
+      const m = rows?.[0];
+      if (!m || m.sender_type !== 'customer') return json({ ok: true, skip: 'não é mensagem de cliente' });
+      if (Date.now() - new Date(m.created_at).getTime() > 15 * 60_000) return json({ ok: true, skip: 'mensagem antiga' });
+
+      const { data: team } = await admin.from('profiles').select('id, role, assigned_instance_id').eq('active', true);
+      const sees = (p: any) => p.role === 'admin' || !p.assigned_instance_id || p.assigned_instance_id === conv.instance_id;
+      const targets = (team ?? []).filter((p) => sees(p) && (!conv.assigned_agent_id || p.role === 'admin' || p.id === conv.assigned_agent_id)).map((p) => p.id);
+
+      const c = (conv as any).contacts, inst = (conv as any).whatsapp_instances;
+      const name = c?.name && c.name !== 'Cliente' ? c.name : (c?.phone ? `+${c.phone}` : 'Cliente');
+      const r = await sendTo(targets, {
+        title: `💬 ${name} · ${inst?.short_name ?? inst?.name ?? 'WhatsApp'}`,
+        body: preview(m),
+        tag: `jea-conv-${convId}`,
+        url: `./?conversa=${convId}`,
+      });
+      console.log(JSON.stringify({ diag: 'push', convId, targets: targets.length, ...r }));
+      return json({ ok: true, ...r });
+    }
+    return json({ ok: false, error: 'ação desconhecida' }, 400);
+  } catch (e) {
+    console.error('push-notify', String(e));
+    return json({ ok: false, error: String(e) }, 500);
+  }
+});
