@@ -162,17 +162,51 @@ Deno.serve(async (req) => {
     // Teste: o gerente pode mandar só para alguns contatos (statusJidList); o normal é todos os contatos
     const { data: me } = await userClient.from('profiles').select('role').eq('id', auth.user.id).single();
     const only: string[] | null = me?.role === 'admin' && Array.isArray(body.statusJidList) && body.statusJidList.length ? body.statusJidList : null;
+    // Destinatários: "todos os contatos" (14 mil em alguns números) estoura o tempo do WhatsApp.
+    // Usamos os clientes que conversaram com o número nos últimos 180 dias (Evolution + central), até 1.500.
+    const recipients = async (key: string, instanceId: string) => {
+      const set = new Map<string, number>();
+      const add = (jid: string | null | undefined, t: number) => {
+        if (!jid || !/@(s\.whatsapp\.net|lid)$/.test(jid) || jid.startsWith('status@')) return;
+        set.set(jid, Math.max(set.get(jid) ?? 0, t));
+      };
+      const since = Date.now() - 180 * 86400_000;
+      const chats = await evo(`/chat/findChats/${key}`, 'POST', {});
+      for (const c of (Array.isArray(chats.data) ? chats.data : [])) {
+        const t = new Date(c.updatedAt ?? 0).getTime();
+        if (t >= since) add(c.remoteJid, t);
+      }
+      const { data: convs } = await admin.from('conversations')
+        .select('last_message_at, contacts(phone, wa_lid, is_group)').eq('instance_id', instanceId).limit(3000);
+      for (const cv of convs ?? []) {
+        const ct = (cv as any).contacts;
+        if (!ct || ct.is_group) continue;
+        const t = new Date(cv.last_message_at ?? 0).getTime();
+        if (ct.phone && ct.phone !== ct.wa_lid) add(`${ct.phone}@s.whatsapp.net`, t);
+        else if (ct.wa_lid) add(`${ct.wa_lid}@lid`, t);
+      }
+      return [...set.entries()].sort((a, b) => b[1] - a[1]).slice(0, 1500).map(([j]) => j);
+    };
     const results: Record<string, unknown> = {};
-    for (const key of keys) {
-      const { data: inst } = await userClient.from('whatsapp_instances').select('api_instance_key').eq('api_instance_key', key).maybeSingle();
-      if (!inst) { results[key] = { ok: false, error: 'sem permissão' }; continue; }
-      const r = await evo(`/message/sendStatus/${key}`, 'POST', {
-        type, content: mediaUrl, caption: caption ?? '',
-        ...(only ? { allContacts: false, statusJidList: only } : { allContacts: true }),
-      });
-      if (!r.ok) console.error('status error', key, r.status, JSON.stringify(r.data).slice(0, 300));
-      results[key] = r.ok ? { ok: true, id: r.data?.key?.id ?? null } : { ok: false, error: `WhatsApp ${r.status}` };
-    }
+    // Os números postam ao mesmo tempo (antes era um depois do outro)
+    await Promise.all(keys.map(async (key) => {
+      const { data: inst } = await userClient.from('whatsapp_instances').select('id, api_instance_key').eq('api_instance_key', key).maybeSingle();
+      if (!inst) { results[key] = { ok: false, error: 'sem permissão' }; return; }
+      try {
+        const list = only ?? await recipients(key, inst.id);
+        if (!list.length) { results[key] = { ok: false, error: 'sem contatos' }; return; }
+        const t0 = Date.now();
+        const r = await evo(`/message/sendStatus/${key}`, 'POST', {
+          type, content: mediaUrl, caption: caption ?? '', allContacts: false, statusJidList: list,
+        });
+        console.log(JSON.stringify({ diag: 'status', key, recipients: list.length, ms: Date.now() - t0, http: r.status }));
+        if (!r.ok) console.error('status error', key, r.status, JSON.stringify(r.data).slice(0, 300));
+        results[key] = r.ok ? { ok: true, id: r.data?.key?.id ?? null, recipients: list.length } : { ok: false, error: `WhatsApp ${r.status}` };
+      } catch (e) {
+        console.error('status error', key, String(e));
+        results[key] = { ok: false, error: String(e).slice(0, 120) };
+      }
+    }));
     const okAll = Object.values(results).every((x: any) => x.ok);
     return json({ ok: okAll, results });
   }
