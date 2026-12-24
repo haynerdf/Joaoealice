@@ -60,3 +60,14 @@ A largura fica salva no navegador.
 ## Limpeza de 24/12/2026
 A pedido do dono, foram excluídas da central as 9.092 mensagens de 01/12 a 22/12 e os 3.367 arquivos delas no
 Storage (função temporária `media-cleanup`, protegida pelo `sync_token`). As conversas foram mantidas.
+
+## Robô de atendimento inicial (24/12)
+Função `whatsapp-bot` (verify_jwt = false, autentica pelo `sync_token`), chamada pelo `whatsapp-webhook`
+a cada mensagem nova de cliente num número com `whatsapp_instances.bot_enabled = true` (hoje só **Outlet Baby / Magda**).
+- Saudação por horário (bom dia / boa tarde / boa noite) + "Bem-vindo(a) à João e Alice Kids! Em que podemos te ajudar?"
+- Depois, uma pergunta por vez: **menino ou menina** e **idade/tamanho** (pula o que o cliente já disse).
+- No fim: "uma de nossas atendentes vai te responder" + **nota interna** com o resumo (Procura / Para / Idade).
+- Só atua em conversa **sem atendente**; sai se uma atendente assumir ou responder (central ou celular);
+  não recomeça na mesma conversa por 24 h; não interrompe se a loja falou com o cliente nas últimas 12 h.
+- Estado em `bot_sessions`. Ligar/desligar: `update whatsapp_instances set bot_enabled = true|false where short_name = '…';`
+- Teste sem enviar: POST na função com `{ "conversation_id": "…", "dry": true }`.

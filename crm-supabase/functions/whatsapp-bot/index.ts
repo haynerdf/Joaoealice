@@ -1,0 +1,187 @@
+// Edge Function — robô de atendimento inicial (pedido do dono em 24/12/2026).
+// Chamada pelo whatsapp-webhook a cada mensagem nova de cliente num número com bot_enabled = true.
+// Fluxo (uma pergunta por vez), só enquanto a conversa está SEM atendente:
+//   1) "Olá, bom dia/boa tarde/boa noite! Bem-vindo(a) à João e Alice Kids… Em que podemos te ajudar?"
+//   2) "É para menino ou menina?"   (pula se o cliente já disse)
+//   3) "Qual a idade ou tamanho?"   (pula se o cliente já disse)
+//   4) "Perfeito! Uma atendente já vai te responder" + nota interna com o resumo para a equipe.
+// Para na hora se uma atendente assumir a conversa ou responder (pela central ou pelo celular).
+// Não recomeça na mesma conversa por 24 h. Segurança: cabeçalho x-sync-token.
+// Teste sem enviar nada: body { conversation_id, dry: true }.
+// deno-lint-ignore-file no-explicit-any
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const PHONE_GREETING = /^joao e alice kids agradece seu contato/i; // saudação automática antiga dos celulares
+const HOURS_24 = 24 * 3600_000;
+
+const norm = (s: string) => (s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const NUM: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
+
+function detectGender(text: string): string | null {
+  const t = norm(text);
+  if (/\b(unissex|tanto faz|neutr[oa])\b/.test(t)) return 'unissex';
+  const m = /\b(menino|meninos|masculin\w*|garoto|filho|neto|sobrinho|bebe menino)\b/.test(t);
+  const f = /\b(menina|meninas|feminin\w*|garota|filha|neta|sobrinha)\b/.test(t);
+  if (m && f) return 'menino e menina';
+  return m ? 'menino' : f ? 'menina' : null;
+}
+
+function detectAge(text: string): string | null {
+  const t = norm(text).replace(/\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\b(?=\s*(ano|anos|aninho|aninhos|mes|meses)\b)/g, (w) => String(NUM[w]));
+  if (/\b(rn|recem[- ]?nascid\w*)\b/.test(t)) return 'recém-nascido';
+  let m = t.match(/\b(\d{1,2})\s*(anos?|aninhos?)\b/);
+  if (m) return `${m[1]} ${m[1] === '1' ? 'ano' : 'anos'}`;
+  m = t.match(/\b(\d{1,2})\s*(meses|mes|m)\b/);
+  if (m) return `${m[1]} ${m[1] === '1' ? 'mês' : 'meses'}`;
+  m = t.match(/\btam(?:anho)?\.?\s*([a-z0-9]{1,3})\b/);
+  if (m) return `tamanho ${m[1].toUpperCase()}`;
+  return null;
+}
+
+/** O cliente disse o que procura (e não só "oi", "bom dia", "vim pelo Instagram")? */
+function meaningful(text: string): boolean {
+  const t = norm(text)
+    .replace(/ola! vim pelo instagram da joao e alice kids/g, '')
+    .replace(/\b(oi+|ola|opa|bom dia|boa tarde|boa noite|tudo bem|tudo bom|td bem|e ai|eai|blz|beleza|por favor|pf|obrigad[oa])\b/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  return t.length >= 4;
+}
+
+function greeting() {
+  const h = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hour12: false, timeZone: 'America/Araguaina' }).format(new Date()));
+  return h >= 5 && h < 12 ? 'bom dia' : h >= 12 && h < 18 ? 'boa tarde' : 'boa noite';
+}
+
+const Q_NEED = 'Em que podemos te ajudar? O que você está procurando? 🛍️';
+const Q_GENDER = 'É para menino ou menina? 👦👧';
+const Q_AGE = 'E qual a idade (ou tamanho)? Ex.: recém-nascido, 6 meses, 2 anos 🎀';
+const FINISH = 'Perfeito, obrigada! 🥰 Já anotei tudo aqui e uma de nossas atendentes vai te responder em instantes.';
+
+function nextQuestion(d: any): { text: string; step: string } {
+  if (!d.need) return { text: Q_NEED, step: 'need' };
+  if (!d.gender) return { text: Q_GENDER, step: 'gender' };
+  if (!d.age) return { text: Q_AGE, step: 'age' };
+  return { text: FINISH, step: 'done' };
+}
+
+function describe(m: any) {
+  if (m.content && !['Áudio', 'Vídeo', 'Figurinha'].includes(m.content)) return m.content;
+  return m.media_type === 'audio' ? '(mandou áudio)' : m.media_type === 'image' ? '(mandou foto)' : m.content || '(mídia)';
+}
+
+Deno.serve(async (req) => {
+  const { data: cfg } = await admin.rpc('get_app_config');
+  if (!cfg?.sync_token || req.headers.get('x-sync-token') !== cfg.sync_token) return new Response('unauthorized', { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  const convId: string = body.conversation_id;
+  const dry = !!body.dry;
+  const out = (r: Record<string, unknown>) => { console.log(JSON.stringify({ diag: 'bot', convId, ...r })); return Response.json(r); };
+  if (!convId) return out({ skip: 'sem conversa' });
+
+  // Espera o cliente terminar de digitar (várias mensagens seguidas = uma resposta só)
+  if (!dry) await new Promise((r) => setTimeout(r, 4000));
+
+  const { data: conv } = await admin.from('conversations')
+    .select('id, assigned_agent_id, whatsapp_instances(api_instance_key, bot_enabled), contacts(phone, wa_lid)')
+    .eq('id', convId).maybeSingle();
+  const inst = (conv as any)?.whatsapp_instances, contact = (conv as any)?.contacts;
+  if (!conv || !inst?.bot_enabled) return out({ skip: 'robô desligado neste número' });
+
+  const { data: sess } = await admin.from('bot_sessions').select('*').eq('conversation_id', convId).maybeSingle();
+  const since = new Date(Date.now() - HOURS_24).toISOString();
+  const { data: msgs } = await admin.from('messages')
+    .select('id, sender_type, agent_id, content, media_type, external_id, created_at')
+    .eq('conversation_id', convId).is('deleted_at', null).neq('sender_type', 'internal_note')
+    .gte('created_at', since).order('created_at', { ascending: true });
+  const list = msgs ?? [];
+  const last = list[list.length - 1];
+  if (!last || last.sender_type !== 'customer') return out({ skip: 'última mensagem não é do cliente' });
+  if (body.external_id && last.external_id !== body.external_id && !dry) return out({ skip: 'chegou mensagem mais nova' });
+  if (Date.now() - new Date(last.created_at).getTime() > 10 * 60_000 && !dry) return out({ skip: 'mensagem antiga (sincronização)' });
+
+  const sentIds: string[] = sess?.data?.sent_ids ?? [];
+  const isHuman = (m: any) => m.sender_type === 'agent' && !sentIds.includes(m.external_id ?? '') && !PHONE_GREETING.test(norm(m.content));
+
+  // Atendente assumiu → o robô sai
+  const active = sess && !['done', 'handed'].includes(sess.step);
+  if (conv.assigned_agent_id || (active && list.some((m) => isHuman(m) && m.created_at >= sess.started_at))) {
+    if (active && !dry) await admin.from('bot_sessions').update({ step: 'handed', done_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('conversation_id', convId);
+    return out({ skip: 'conversa com atendente' });
+  }
+
+  let data: any;
+  let isNew = false;
+  if (!active) {
+    if (sess?.done_at && Date.now() - new Date(sess.done_at).getTime() < HOURS_24) return out({ skip: 'robô já atendeu esta conversa nas últimas 24 h' });
+    // A loja já está conversando com o cliente pelo celular (últimas 12 h)? Então não interrompe.
+    if (list.some((m) => isHuman(m) && Date.now() - new Date(m.created_at).getTime() < 12 * 3600_000)) return out({ skip: 'loja já está conversando' });
+    data = { sent_ids: [] };
+    isNew = true;
+  } else data = { ...sess.data };
+
+  // O que o cliente disse desde a última mensagem do robô
+  const lastBot = [...list].reverse().find((m) => m.sender_type === 'agent');
+  const burst = list.filter((m) => m.sender_type === 'customer' && (!lastBot || m.created_at > lastBot.created_at));
+  const text = burst.map((m) => m.content ?? '').join(' \n');
+  const said = burst.map(describe).join(' / ');
+
+  const step = isNew ? 'start' : sess.step;
+  if (step === 'start') {
+    if (meaningful(text) || burst.some((m) => m.media_type === 'image')) data.need = said;
+  } else if (step === 'need') data.need = said;
+  else if (step === 'gender') data.gender = detectGender(text) ?? said;
+  else if (step === 'age') data.age = detectAge(text) ?? said;
+  data.gender ??= detectGender(text) ?? undefined;
+  data.age ??= detectAge(text) ?? undefined;
+
+  const q = nextQuestion(data);
+  const reply = isNew ? `Olá, ${greeting()}! 😊 Bem-vindo(a) à João e Alice Kids! 💕\n${q.text}` : q.text;
+
+  if (dry) return out({ dry: true, step_atual: step, proximo: q.step, reply, data });
+
+  // Trava: só uma execução avança a conversa
+  const now = new Date().toISOString();
+  if (isNew) {
+    const ins = await admin.from('bot_sessions').upsert({ conversation_id: convId, step: 'sending', data, started_at: now, updated_at: now, done_at: null }, { onConflict: 'conversation_id' });
+    if (ins.error) return out({ skip: 'erro ao abrir sessão', error: ins.error.message });
+  } else {
+    const { data: lock } = await admin.from('bot_sessions').update({ step: 'sending', updated_at: now }).eq('conversation_id', convId).eq('step', sess.step).select('conversation_id');
+    if (!lock?.length) return out({ skip: 'outra execução já respondeu' });
+  }
+
+  const number = contact?.wa_lid && (!contact.phone || contact.phone === contact.wa_lid) ? `${contact.wa_lid}@lid` : contact?.phone;
+  const r = await fetch(`${String(cfg.evolution_api_url).replace(/\/$/, '')}/message/sendText/${inst.api_instance_key}`, {
+    method: 'POST',
+    headers: { apikey: String(cfg.evolution_api_key), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ number, text: reply, delay: 1200 }),
+  });
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    await admin.from('bot_sessions').update({ step: isNew ? 'handed' : sess.step, updated_at: new Date().toISOString(), done_at: isNew ? now : null }).eq('conversation_id', convId);
+    return out({ erro: `Evolution ${r.status}`, detalhe: JSON.stringify(res).slice(0, 300) });
+  }
+  const extId: string | null = res?.key?.id ?? null;
+  if (extId) {
+    data.sent_ids = [...(data.sent_ids ?? []), extId];
+    await admin.from('messages').upsert({
+      conversation_id: convId, sender_type: 'agent', agent_id: null, content: reply,
+      external_id: extId, delivery_status: 'sent',
+    }, { onConflict: 'external_id', ignoreDuplicates: true });
+  }
+
+  const finished = q.step === 'done';
+  await admin.from('bot_sessions').update({
+    step: q.step, data, updated_at: new Date().toISOString(), done_at: finished ? new Date().toISOString() : null,
+  }).eq('conversation_id', convId);
+
+  if (finished) {
+    await admin.from('messages').insert({
+      conversation_id: convId, sender_type: 'internal_note', agent_id: null, delivery_status: 'sent',
+      content: `🤖 Atendimento automático\nProcura: ${data.need ?? '—'}\nPara: ${data.gender ?? '—'}\nIdade/tamanho: ${data.age ?? '—'}`,
+    });
+  }
+  return out({ enviado: true, step: q.step, data });
+});
