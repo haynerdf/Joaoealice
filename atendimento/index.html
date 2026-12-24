@@ -91,6 +91,11 @@
       .jea-del-dir { right: -34px; }
       .jea-del-esq { left: -34px; }
       .jea-msg:hover .jea-del, .jea-del:focus { opacity: 1; }
+      /* Responder marcando a mensagem (↩️), logo acima do botão de apagar */
+      .jea-rep { top: 50%; transform: translateY(-135%); opacity: 0; transition: opacity .15s; font-size: 13px; line-height: 14px;
+                 box-sizing: content-box; border: 5px solid transparent; background-clip: padding-box; }
+      .jea-msg:hover .jea-rep, .jea-rep:focus { opacity: 1; }
+      @media (hover: none) { .jea-rep { opacity: .7; } }
       @media (hover: none) { .jea-del { opacity: .55; } }
       .jea-hora { margin-left: 8px; font-style: normal; }
       /* Áudio: gravar e ouvir */
@@ -100,6 +105,9 @@
       /* Sugestão de fotos: fileira que rola para o lado, sem alargar a tela */
       /* Fotos da conversa abrem em tela cheia ao tocar */
       img.max-h-64, .jea-sug-card img { cursor: zoom-in; }
+      /* Logo oficial no topo e na tela de entrar */
+      img.jea-logo { height: 44px; width: auto; object-fit: contain; }
+      img.jea-logo.mb-3 { height: 96px; margin-bottom: 12px; }
       .jea-sug-row { display: flex; gap: 8px; overflow-x: auto; max-width: 100%; padding-bottom: 4px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
       .jea-sug-card { flex: 0 0 136px; width: 136px; scroll-snap-align: start; overflow: hidden; border-radius: 8px; border: 1px solid #fde68a; background: #fff; }
       /* Tela presa como aplicativo: sem zoom, sem rolar a página, altura = área visível (teclado incluído) */

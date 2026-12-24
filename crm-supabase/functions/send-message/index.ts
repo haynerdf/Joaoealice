@@ -251,16 +251,32 @@ Deno.serve(async (req) => {
     let externalId: string | null = null;
     let warning: string | null = null;
 
+    // Resposta marcando uma mensagem (como no WhatsApp): body.quoted = { id } da mensagem na central.
+    // RLS + mesma conversa garantem que só se marca mensagem desta conversa.
+    let quotedRow: { external_id: string; sender_type: string; content: string | null; media_url: string | null; media_type: string | null } | null = null;
+    if (body.quoted?.id && conversationId) {
+      const { data } = await userClient.from('messages')
+        .select('external_id, sender_type, content, media_url, media_type')
+        .eq('id', body.quoted.id).eq('conversation_id', conversationId).maybeSingle();
+      if (data?.external_id) quotedRow = data;
+    }
+
     if (evolutionReady) {
       const number = await destination(conversationId, phone);
+      // Só a chave: a Evolution busca a mensagem original guardada (com a miniatura da foto)
+      const quoted = quotedRow ? { quoted: { key: {
+        id: quotedRow.external_id,
+        remoteJid: String(number).includes('@') ? number : `${number}@s.whatsapp.net`,
+        fromMe: quotedRow.sender_type === 'agent',
+      } } } : {};
       const r = mediaUrl && mediaType === 'audio'
         // Áudio vai como mensagem de voz (a Evolution converte qualquer formato para ogg/opus)
-        ? await evo(`/message/sendWhatsAppAudio/${name}`, 'POST', { number, audio: mediaUrl, encoding: true })
+        ? await evo(`/message/sendWhatsAppAudio/${name}`, 'POST', { number, audio: mediaUrl, encoding: true, ...quoted })
         : mediaUrl && mediaType
         ? await evo(`/message/sendMedia/${name}`, 'POST', {
-            number, mediatype: mediaType, media: mediaUrl, caption: content ?? '', fileName,
+            number, mediatype: mediaType, media: mediaUrl, caption: content ?? '', fileName, ...quoted,
           })
-        : await evo(`/message/sendText/${name}`, 'POST', { number, text: content });
+        : await evo(`/message/sendText/${name}`, 'POST', { number, text: content, ...quoted });
       if (!r.ok) {
         console.error('send error', r.status, JSON.stringify(r.data).slice(0, 500));
         return json({ ok: false, error: `Falha no WhatsApp (${r.status})` }, 502);
@@ -281,13 +297,28 @@ Deno.serve(async (req) => {
         return json({ ok: true, externalId, message: msg, warning });
       }
     }
+    // Na central, a resposta mostra o que foi marcado (mesmo formato das respostas recebidas)
+    let rowContent = content || (mediaType === 'document' ? fileName ?? '' : '');
+    let rowMediaUrl = mediaUrl ?? null;
+    let rowMediaType = mediaType ?? null;
+    if (quotedRow) {
+      const qText = String(quotedRow.content ?? '').replace(/^↩️ [^\n]*?:\s*/, '').trim();
+      if (quotedRow.media_type === 'image' && quotedRow.media_url && !mediaUrl) {
+        rowMediaUrl = quotedRow.media_url;
+        rowMediaType = 'image';
+        rowContent = `↩️ Sobre esta foto${qText && !/^figurinha$/i.test(qText) ? ` (${qText.slice(0, 60)})` : ''}: ${rowContent}`;
+      } else {
+        const ref = qText || (quotedRow.media_type === 'audio' ? '🎤 Áudio' : quotedRow.media_type === 'image' ? 'Foto' : '');
+        if (ref) rowContent = `↩️ Respondendo a: “${ref.slice(0, 90)}${ref.length > 90 ? '…' : ''}”\n${rowContent}`;
+      }
+    }
     const { data: msg, error } = await userClient.from('messages').upsert({
       conversation_id: conversationId,
       sender_type: 'agent',
       agent_id: auth.user.id,
-      content: content || (mediaType === 'document' ? fileName ?? '' : ''),
-      media_url: mediaUrl ?? null,
-      media_type: mediaType ?? null,
+      content: rowContent,
+      media_url: rowMediaUrl,
+      media_type: rowMediaType,
       external_id: externalId,
       delivery_status: 'sent',
     }, { onConflict: 'external_id' }).select('*').single();

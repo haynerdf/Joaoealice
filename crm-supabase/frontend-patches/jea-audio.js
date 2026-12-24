@@ -399,6 +399,7 @@ document.addEventListener('click', (e) => {
 function locBtn(el, convId) {
   if (!el) return;
   el._conv = convId;
+  if (window.jeaReply && window.jeaReply.conv !== convId) clearReply();
   if (el.dataset.jeaLoc) return;
   el.dataset.jeaLoc = '1';
   el.style.position = 'relative';
@@ -444,4 +445,34 @@ function locBtn(el, convId) {
   document.addEventListener('click', (e) => { const m = el.querySelector('[data-menu]'); if (m && !el.contains(e.target)) m.remove(); });
 }
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn };
+/* ------------------------------------------------------------------ responder marcando uma mensagem */
+function clearReply() {
+  window.jeaReply = null;
+  document.querySelectorAll('.jea-reply-bar').forEach((b) => b.remove());
+}
+function reply(m) {
+  const ta = [...document.querySelectorAll('textarea')].find((t) => /atalhos|nota interna/i.test(t.placeholder || ''));
+  if (!ta) return;
+  // volta para "Responder Cliente" se estiver em Nota Interna
+  const btn = [...document.querySelectorAll('button')].find((b) => /Responder Cliente/.test(b.textContent || ''));
+  if (btn && /nota interna/i.test(ta.placeholder || '')) btn.click();
+  clearReply();
+  window.jeaReply = { id: m.id, conv: m.conversation_id };
+  const isImg = m.media_type === 'image' && m.media_url;
+  const raw = String(m.content || '').replace(/^↩️ [^\n:]*:\s*/, '').replace(/^👥 [^:]*:\s*/, '');
+  const label = m.sender_type === 'agent' ? 'Você' : 'Cliente';
+  const txt = isImg ? (raw && raw !== 'Figurinha' ? raw : 'Foto') : m.media_type === 'audio' ? '🎤 Áudio' : m.media_type === 'document' ? '📄 ' + (raw || 'Documento') : raw;
+  const bar = document.createElement('div');
+  bar.className = 'jea-reply-bar';
+  bar.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:6px 8px;border-left:4px solid #10b981;background:#f0fdf4;border-radius:8px;font-size:12px;color:#334155';
+  bar.innerHTML = `${isImg ? `<img src="${esc(m.media_url)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:6px;flex-shrink:0">` : ''}
+    <div style="min-width:0;flex:1"><div style="font-weight:700;color:#047857">↩️ Respondendo a ${label}</div>
+    <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(txt.slice(0, 120))}</div></div>
+    <button type="button" aria-label="Cancelar resposta" style="width:28px;height:28px;border-radius:999px;color:#64748b;font-size:18px;flex-shrink:0">×</button>`;
+  bar.querySelector('button').onclick = clearReply;
+  const row = ta.closest('.flex.items-end') || ta.parentElement;
+  row.parentElement.insertBefore(bar, row);
+  setTimeout(() => ta.focus(), 30);
+}
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply };

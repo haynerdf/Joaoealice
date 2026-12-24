@@ -129,3 +129,9 @@ foto não estiver na central); se é texto/áudio, "↩️ Respondendo a: “…
   aparecem com o link do Google Maps.
 - `atendimento/index.html`: puxar a tela para baixo (com a lista/conversa no topo) recarrega a central, também no app
   instalado na tela inicial.
+
+## Responder marcando e logo oficial (24/12)
+- Cada mensagem tem o botão ↩️: abre a barra "Respondendo a…" acima do campo; o envio leva `quoted:{id}` e o
+  `send-message` repassa à Evolution `quoted:{key}` (a Evolution busca a original, com miniatura). Na central a
+  resposta aparece com a foto/texto marcado ("↩️ Sobre esta foto…" / "↩️ Respondendo a…").
+- Topo e tela de entrar usam a logo oficial (`atendimento/assets/jea-logo.png`, gerada de `assets/logo.png`).
