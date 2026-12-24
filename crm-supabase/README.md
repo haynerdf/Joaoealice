@@ -74,3 +74,15 @@ a cada mensagem nova de cliente num número com `whatsapp_instances.bot_enabled 
   não recomeça na mesma conversa por 24 h; não interrompe se a loja falou com o cliente nas últimas 12 h.
 - Estado em `bot_sessions`. Ligar/desligar: `update whatsapp_instances set bot_enabled = true|false where short_name = '…';`
 - Teste sem enviar: POST na função com `{ "conversation_id": "…", "dry": true }`.
+
+## Sugestão de foto para a atendente (24/12)
+- `photo-catalog` (pg_cron a cada 2 min, job `photo-catalog`): cataloga em `product_photos` toda foto que a loja mandou
+  nos últimos 7 dias, com **preço** (legenda ou mensagem ao lado) e **tamanho** (escrito junto ou pedido pelo cliente antes).
+  Uma IA de visão (Anthropic, segredo `ANTHROPIC_API_KEY`, modelo `PHOTO_MODEL` opcional) anota peça, cores, estampa e gênero.
+- Quando um cliente pede um produto com cor e/ou tamanho (ex.: "vestido vermelho 6 anos"), o webhook chama
+  `photo-catalog` `{action:'suggest'}`: procura fotos do **mesmo estoque** (`whatsapp_instances.store_group`:
+  Natália + Viulane = `104norte`, Magda = `outlet`), descarta as que têm **sinal de venda** na conversa de origem
+  (e em toda conversa que recebeu a mesma foto, pelo `img_hash`): Pix/CNPJ enviado, comprovante, "vou levar", "separa",
+  conversa em Pix/Venda/Retirada. Grava uma **nota interna** com até 3 fotos.
+- A central mostra a nota como cartão (foto, valor, tamanho, origem) com **"Enviar para a cliente"** (2 toques).
+  Nunca envia nada sozinha. Ligar/desligar por número: `whatsapp_instances.suggest_enabled`.

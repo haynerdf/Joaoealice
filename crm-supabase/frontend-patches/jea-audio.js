@@ -224,4 +224,66 @@ async function startRecording(el) {
   mr.start(250);
 }
 
-window.jeaAudio = { player, mic };
+
+/* ------------------------------------------------------------------ sugestão de foto (nota interna) */
+const SB_URL = 'https://gtxcujrnjdieamefrhuc.supabase.co';
+const SB_KEY = 'sb_publishable_9nQzvshcvt83Yd7wbiZSsQ_LmxV-1nV';
+function accessToken() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (/^sb-.*-auth-token$/.test(k)) return JSON.parse(localStorage.getItem(k))?.access_token ?? null;
+    }
+  } catch {}
+  return null;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function sugest(el, content, id) {
+  if (!el || el.dataset.jeaSug === id) return;
+  el.dataset.jeaSug = id;
+  const m = String(content).match(/\[\[jea-sug:([A-Za-z0-9+/=]+)\]\]/);
+  const text = String(content).replace(/\[\[jea-sug:[^\]]*\]\]/, '').trim();
+  let data = null;
+  try { data = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch {}
+  const head = text.split('\n').slice(0, 2).map(esc).join('<br>');
+  if (!data?.items?.length) { el.className = 'whitespace-pre-wrap text-sm text-amber-900'; el.textContent = text; return; }
+  el.className = 'text-sm text-amber-900';
+  el.innerHTML = `<div class="mb-1.5">${head}</div>
+    <div class="flex flex-wrap gap-2">${data.items.map((it, i) => `
+      <div class="w-40 overflow-hidden rounded-lg border border-amber-200 bg-white">
+        <a href="${esc(it.url)}" target="_blank" rel="noreferrer"><img src="${esc(it.url)}" alt="" class="h-40 w-40 object-cover" loading="lazy"></a>
+        <div class="p-1.5 text-[11px] leading-tight text-slate-700">
+          <div class="font-semibold text-slate-900">${esc(it.desc || 'Foto')}</div>
+          <div>${it.price ? esc(it.caption) : 'sem valor na conversa'}${it.size ? ' · ' + esc(it.size) : ''}</div>
+          <div class="text-slate-400">enviada p/ ${esc(it.from)} em ${esc(it.when)}</div>
+          <button type="button" data-i="${i}" class="mt-1.5 w-full rounded-md bg-emerald-500 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-600">Enviar para a cliente</button>
+        </div>
+      </div>`).join('')}</div>
+    <div class="mt-1 text-[10px] text-amber-700">Confira se ainda tem no estoque antes de enviar. A foto vai com o valor na legenda.</div>`;
+  el.querySelectorAll('button[data-i]').forEach((b) => {
+    let armed = false;
+    b.onclick = async () => {
+      const it = data.items[Number(b.dataset.i)];
+      if (!armed) { armed = true; b.textContent = 'Toque de novo para enviar'; b.style.background = '#d97706'; setTimeout(() => { if (armed && !b.disabled) { armed = false; b.textContent = 'Enviar para a cliente'; b.style.background = ''; } }, 5000); return; }
+      b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        const token = accessToken();
+        if (!token) throw new Error('Faça login de novo');
+        const r = await fetch(`${SB_URL}/functions/v1/send-message`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'send', instanceKey: data.inst, phone: String(data.phone || '').replace(/\D/g, ''), conversationId: data.conv, content: it.caption || '', mediaUrl: it.url, mediaType: 'image' }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.error || `erro ${r.status}`);
+        b.textContent = 'Enviada ✓'; b.style.background = '#64748b';
+      } catch (e) {
+        b.disabled = false; armed = false; b.style.background = '#ef4444'; b.textContent = 'Falhou — tentar de novo';
+        console.error('sugestão', e);
+      }
+    };
+  });
+}
+
+window.jeaAudio = { player, mic, sugest };
