@@ -246,22 +246,26 @@ function sugest(el, content, id) {
   const text = String(content).replace(/\[\[jea-sug:[^\]]*\]\]/, '').trim();
   let data = null;
   try { data = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch {}
-  const lines = text.split('\n'); const cut = lines.findIndex((l) => /^\d\)/.test(l));
-  const head = lines.slice(0, cut < 0 ? 2 : cut).map((l) => l.startsWith('⚠️') ? `<b style="color:#b45309">${esc(l)}</b>` : esc(l)).join('<br>');
+  const lines = text.split('\n').filter((l) => !/^\d\)/.test(l));
+  const head = lines.map((l) => esc(l)).join('<br>');
   if (!data?.items?.length) { el.className = 'whitespace-pre-wrap text-sm text-amber-900'; el.textContent = text; return; }
   el.className = 'text-sm text-amber-900';
+  el.style.minWidth = '0';
+  const tag = (bg, fg, t) => `<div style="background:${bg};color:${fg};border-radius:4px;padding:1px 4px;margin-top:3px;font-size:10px;line-height:1.25">${esc(t)}</div>`;
   el.innerHTML = `<div class="mb-1.5">${head}</div>
-    <div class="flex flex-wrap gap-2">${data.items.map((it, i) => `
-      <div class="w-40 overflow-hidden rounded-lg border border-amber-200 bg-white">
-        <a href="${esc(it.url)}" target="_blank" rel="noreferrer"><img src="${esc(it.url)}" alt="" class="h-40 w-40 object-cover" loading="lazy"></a>
-        <div class="p-1.5 text-[11px] leading-tight text-slate-700">
-          <div class="font-semibold text-slate-900">${esc(it.desc || 'Foto')}</div>
-          <div>${it.price ? esc(it.caption) : 'sem valor na conversa'}${it.size ? ' · ' + esc(it.size) : ''}</div>
-          <div class="text-slate-400">enviada p/ ${esc(it.from)} em ${esc(it.when)}</div>
+    <div class="jea-sug-row">${data.items.map((it, i) => `
+      <div class="jea-sug-card">
+        <a href="${esc(it.url)}" target="_blank" rel="noreferrer"><img src="${esc(it.url)}" alt="" loading="lazy" style="width:100%;height:128px;object-fit:cover;display:block"></a>
+        <div style="padding:6px;font-size:11px;line-height:1.3;color:#334155">
+          <div style="font-weight:600;color:#0f172a">${esc(it.desc || 'Foto')}</div>
+          <div>${it.price ? esc(it.caption) : 'sem valor na conversa'}${it.size ? ' · ' + esc(it.size) : ' · tam. não informado'}</div>
+          <div style="color:#94a3b8">p/ ${esc(it.from)} em ${esc(it.when)}</div>
+          ${it.other ? tag('#fef3c7', '#92400e', 'Outra loja (' + it.other + ')') : ''}
+          ${it.sold ? tag('#fee2e2', '#991b1b', 'Pode ter sido vendida: ' + it.sold) : ''}
           <button type="button" data-i="${i}" class="mt-1.5 w-full rounded-md bg-emerald-500 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-600">Enviar para a cliente</button>
         </div>
       </div>`).join('')}</div>
-    <div class="mt-1 text-[10px] text-amber-700">Confira se ainda tem no estoque antes de enviar. A foto vai com o valor na legenda.</div>`;
+    <div class="mt-1 text-[10px] text-amber-700">Arraste para o lado para ver todas. Confira o estoque na loja e envie a que tiver; ela vai com o valor na legenda.</div>`;
   el.querySelectorAll('button[data-i]').forEach((b) => {
     let armed = false;
     b.onclick = async () => {

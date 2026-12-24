@@ -205,28 +205,32 @@ async function soldSignal(convIds: string[], after: string): Promise<string | nu
   return null;
 }
 
+const MAX_PHOTOS = 30;
+
+/** Todas as fotos daquele produto e idade (a cor do pedido vem primeiro). Nada é descartado:
+ *  a foto com sinal de venda só ganha um aviso, e a atendente decide. */
 async function searchPhotos(instIds: string[], convId: string, item: string, colors: string[], size: string | null, gender: string | null) {
+  if (!instIds.length) return { picked: [] as any[], total: 0 };
   const { data: cands } = await admin.from('product_photos')
     .select('message_id, conversation_id, media_url, sent_at, price, size, item, colors, pattern, gender, description, img_hash, conversations(contacts(name))')
     .eq('status', 'done').eq('is_product', true).eq('item', item).in('instance_id', instIds)
     .neq('conversation_id', convId).gte('sent_at', new Date(Date.now() - DAYS * 86400_000).toISOString())
-    .order('sent_at', { ascending: false }).limit(60);
+    .order('sent_at', { ascending: false }).limit(150);
 
   const scored: any[] = [];
   for (const p of cands ?? []) {
-    if (colors.length && !colors.some((c) => (p.colors ?? []).includes(c))) continue;
-    if (size && p.size && p.size !== size) continue;
-    if (gender && p.gender && p.gender !== 'unissex' && p.gender !== gender) continue;
-    const score = (colors.length ? 2 : 0) + (size && p.size === size ? 3 : 0) + (p.price ? 1 : 0) + (p.colors?.[0] && colors.includes(p.colors[0]) ? 1 : 0);
-    scored.push({ ...p, score });
+    if (size && p.size && p.size !== size) continue;                                   // outra idade
+    if (gender && p.gender && p.gender !== 'unissex' && p.gender !== gender) continue; // menino x menina
+    const colorMatch = colors.length > 0 && colors.some((c) => (p.colors ?? []).includes(c));
+    const score = (colorMatch ? 4 : 0) + (size && p.size === size ? 3 : 0) + (p.price ? 1 : 0);
+    scored.push({ ...p, colorMatch, score });
   }
   scored.sort((a, b) => b.score - a.score || +new Date(b.sent_at) - +new Date(a.sent_at));
 
-  // Checa venda na(s) conversa(s) de origem — inclusive onde a MESMA foto foi mandada para outros clientes
-  const picked: any[] = [], seen = new Set<string>(), discarded: any[] = [];
+  const picked: any[] = [], seen = new Set<string>();
   for (const p of scored) {
     const key = p.img_hash ?? `${p.description}|${p.price}|${p.size}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) continue; // mesma foto mandada para várias clientes
     seen.add(key);
     let convIds = [p.conversation_id], after = p.sent_at;
     if (p.img_hash) {
@@ -234,12 +238,11 @@ async function searchPhotos(instIds: string[], convId: string, item: string, col
       convIds = [...new Set((twins ?? []).map((t) => t.conversation_id))];
       after = (twins ?? []).reduce((a, t) => (t.sent_at < a ? t.sent_at : a), p.sent_at);
     }
-    const sold = await soldSignal(convIds, after);
-    if (sold) { discarded.push({ desc: p.description, why: sold }); continue; }
+    p.sold = await soldSignal(convIds, after); // só aviso
     picked.push(p);
-    if (picked.length >= 3) break;
+    if (picked.length >= MAX_PHOTOS) break;
   }
-  return { picked, discarded, total: scored.length };
+  return { picked, total: scored.length };
 }
 
 async function suggest(convId: string, textIn: string | undefined, dry: boolean, externalId?: string) {
@@ -274,40 +277,36 @@ async function suggest(convId: string, textIn: string | undefined, dry: boolean,
   const qkey = `${item}|${colors.join(',')}|${size ?? ''}`;
   if (!dry && (prev ?? []).some((p) => p.query === qkey)) return { skip: 'já sugerido há pouco' };
 
-  // Fotos do mesmo estoque (mesma loja física); se não houver, de outra loja com aviso
+  // Primeiro as fotos da mesma loja; depois as da outra loja (com aviso), até 30 no total
   const { data: allInst } = await admin.from('whatsapp_instances').select('id, store_group, short_name');
   const same = (allInst ?? []).filter((i) => i.store_group === inst?.store_group).map((i) => i.id);
   const others = (allInst ?? []).filter((i) => i.store_group !== inst?.store_group);
-  let { picked, discarded, total } = await searchPhotos(same, convId, item, colors, size, gender);
-  let otherStore: string | null = null;
-  if (!picked.length && others.length) {
-    const r = await searchPhotos(others.map((i) => i.id), convId, item, colors, size, gender);
-    if (r.picked.length) {
-      picked = r.picked; discarded = [...discarded, ...r.discarded]; total += r.total;
-      otherStore = [...new Set(others.map((i) => i.short_name))].join('/');
-    }
-  }
+  const otherName = [...new Set(others.map((i) => i.short_name))].join('/') || null;
+  const r1 = await searchPhotos(same, convId, item, colors, size, gender);
+  const r2 = r1.picked.length < MAX_PHOTOS ? await searchPhotos(others.map((i) => i.id), convId, item, colors, size, gender) : { picked: [], total: 0 };
+  const picked = [...r1.picked.map((p: any) => ({ ...p, other: null })), ...r2.picked.map((p: any) => ({ ...p, other: otherName }))].slice(0, MAX_PHOTOS);
+  const total = r1.total + r2.total;
   const pedido = [item.replace('_', ' '), colors.join('/'), sizeLabel(size)].filter(Boolean).join(' · ');
-  if (!picked.length) return { skip: 'nenhuma foto disponível', pedido, candidatos: total, descartadas: discarded };
+  if (!picked.length) return { skip: 'nenhuma foto encontrada', pedido, candidatos: total };
 
-  const items = picked.map((p) => ({
+  const items = picked.map((p: any) => ({
     url: p.media_url, price: p.price, caption: p.price ? brl(Number(p.price)) : '',
     desc: p.description, size: sizeLabel(p.size), from: p.conversations?.contacts?.name ?? 'cliente',
     when: new Date(p.sent_at).toLocaleDateString('pt-BR', { timeZone: 'America/Araguaina', day: '2-digit', month: '2-digit' }),
-    other: otherStore,
+    other: p.other, sold: p.sold ?? null, color: !!p.colorMatch,
   }));
-  const lines = items.map((it, i) => `${i + 1}) ${it.desc}${it.price ? ` — ${brl(Number(it.price))}` : ' — sem valor na conversa'}${it.size ? ` · ${it.size}` : ' · tamanho não informado'} · enviada para ${it.from} em ${it.when}`);
-  const marker = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, conv: convId, inst: inst?.api_instance_key, phone: (conv as any).contacts?.phone, items }))));
-  const warn = otherStore ? `\n⚠️ Fotos de outra loja (${otherStore}): confirme se tem aqui antes de enviar.` : '';
-  const content = `📸 Sugestão de foto (confira o estoque antes de enviar)\nPedido: ${pedido}${warn}\n${lines.join('\n')}\n[[jea-sug:${marker}]]`;
+  const nOther = items.filter((it) => it.other).length;
+  const marker = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 2, conv: convId, inst: inst?.api_instance_key, phone: (conv as any).contacts?.phone, items }))));
+  const resumo = `${items.length} ${items.length === 1 ? 'foto encontrada' : 'fotos encontradas'}${nOther ? ` (${nOther} de outra loja: ${otherName})` : ''}`;
+  const content = `📸 Fotos para este pedido (confira o estoque e escolha)\nPedido: ${pedido}\n${resumo}\n[[jea-sug:${marker}]]`;
 
-  if (dry) return { dry: true, pedido, outra_loja: otherStore, sugestoes: items, descartadas: discarded, content };
+  if (dry) return { dry: true, pedido, quantidade: items.length, outra_loja: nOther, sugestoes: items.map((it) => ({ desc: it.desc, preco: it.caption, tam: it.size, outra: it.other, venda: it.sold })) };
   const { data: note, error } = await admin.from('messages').insert({
     conversation_id: convId, sender_type: 'internal_note', agent_id: null, delivery_status: 'sent', content,
   }).select('id').single();
   if (error) return { erro: error.message };
   await admin.from('photo_suggestions').insert({ conversation_id: convId, query: qkey, photo_ids: picked.map((p) => p.message_id), note_id: note.id });
-  return { sugerido: true, pedido, quantidade: items.length, outra_loja: otherStore, descartadas: discarded };
+  return { sugerido: true, pedido, quantidade: items.length, outra_loja: nOther };
 }
 
 Deno.serve(async (req) => {

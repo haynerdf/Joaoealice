@@ -83,6 +83,13 @@ a cada mensagem nova de cliente num número com `whatsapp_instances.bot_enabled 
   `photo-catalog` `{action:'suggest'}`: procura fotos do **mesmo estoque** (`whatsapp_instances.store_group`:
   Natália + Viulane = `104norte`, Magda = `outlet`), descarta as que têm **sinal de venda** na conversa de origem
   (e em toda conversa que recebeu a mesma foto, pelo `img_hash`): Pix/CNPJ enviado, comprovante, "vou levar", "separa",
-  conversa em Pix/Venda/Retirada. Grava uma **nota interna** com até 3 fotos.
+  conversa em Pix/Venda/Retirada — a foto NÃO é escondida, só ganha o aviso "Pode ter sido vendida".
+  Mostra TODAS as fotos daquele produto e idade (até 30; a cor pedida primeiro), primeiro da mesma loja e depois
+  da outra (com aviso "Outra loja"). A atendente confere o estoque e escolhe qual enviar.
 - A central mostra a nota como cartão (foto, valor, tamanho, origem) com **"Enviar para a cliente"** (2 toques).
   Nunca envia nada sozinha. Ligar/desligar por número: `whatsapp_instances.suggest_enabled`.
+
+## Tela presa no celular (24/12)
+`atendimento/index.html`: viewport sem zoom (`maximum-scale=1`), campos com fonte 16 px no celular (o iPhone dava zoom
+ao tocar no campo de 14 px e a tela "abria"), página fixa sem rolar, altura da central = área visível
+(`visualViewport`, acompanha o teclado) e cabeçalho escondido enquanto digita com o teclado aberto.
