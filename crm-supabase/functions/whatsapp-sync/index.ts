@@ -7,7 +7,7 @@
 // Segurança: cabeçalho x-sync-token = private.app_config.sync_token.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { chatIds, ingestEvolutionEvent } from './ingest.ts';
+import { allowedGroups, chatIds, ingestEvolutionEvent } from './ingest.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -44,11 +44,16 @@ Deno.serve(async (req) => {
     try {
       // 1) Mensagens das conversas individuais no período (filtro de data feito pela própria Evolution)
       const where = { messageTimestamp: { gte: since.toISOString(), lte: now.toISOString() } };
+      const groups = await allowedGroups(admin, inst.id);
       const byId = new Map<string, any>(); // a Evolution pode guardar a mesma mensagem duas vezes
       for (let page = 1; page <= 100 && Date.now() < deadline; page++) {
         const res = await evo(`/chat/findMessages/${name}`, { where, page, offset: 100 });
         const recs: any[] = res?.messages?.records ?? [];
-        for (const r of recs) if (r?.key?.id && !chatIds(r.key).skip) byId.set(r.key.id, r);
+        for (const r of recs) {
+          if (!r?.key?.id) continue;
+          const ids = chatIds(r.key);
+          if (!ids.skip || (ids.group && groups.has(ids.group))) byId.set(r.key.id, r);
+        }
         if (page >= Number(res?.messages?.pages ?? 0) || !recs.length) break;
       }
       stats.checked = byId.size;
@@ -72,7 +77,7 @@ Deno.serve(async (req) => {
           const out = await ingestEvolutionEvent(admin, inst.id, { event: 'messages.upsert', data: r }, {
             source: 'sync',
             fetchBase64: async (msg) => {
-              const b = await evo(`/chat/getBase64FromMediaMessage/${name}`, { message: { key: msg.key }, convertToMp4: false });
+              const b = await evo(`/chat/getBase64FromMediaMessage/${name}`, { message: msg?.message ? msg : { key: msg.key }, convertToMp4: false });
               return b?.base64 ? { base64: b.base64, mimetype: b.mimetype } : null;
             },
           });

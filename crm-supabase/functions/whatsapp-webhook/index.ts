@@ -19,6 +19,27 @@ async function getInstance(key: string) {
 }
 
 let syncToken = '';
+let evoCfg: { url: string; key: string; at: number } | null = null;
+async function evoConfig() {
+  if (evoCfg && Date.now() - evoCfg.at < 10 * 60_000) return evoCfg;
+  const { data } = await admin.rpc('get_app_config');
+  evoCfg = { url: String(data?.evolution_api_url ?? '').replace(/\/$/, ''), key: String(data?.evolution_api_key ?? ''), at: Date.now() };
+  return evoCfg;
+}
+// Baixa da Evolution a mídia que não veio no evento (ex.: foto do status que o cliente respondeu)
+function fetchBase64For(instanceKey: string) {
+  return async (msg: any) => {
+    const c = await evoConfig();
+    if (!c.url) return null;
+    const r = await fetch(`${c.url}/chat/getBase64FromMediaMessage/${instanceKey}`, {
+      method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg?.message ? msg : { key: msg?.key }, convertToMp4: false }),
+    });
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => null);
+    return j?.base64 ? { base64: j.base64, mimetype: j.mimetype } : null;
+  };
+}
 async function callFn(fn: string, payload: Record<string, unknown>) {
   try {
     if (!syncToken) syncToken = String((await admin.rpc('get_app_config')).data?.sync_token ?? '');
@@ -45,10 +66,10 @@ Deno.serve(async (req) => {
   if (!token || token !== instance.webhook_token) return new Response('unauthorized', { status: 401 });
 
   try {
-    const result = await ingestEvolutionEvent(admin, instance.id, body);
+    const result: any = await ingestEvolutionEvent(admin, instance.id, body, { fetchBase64: fetchBase64For(instanceKey) });
     // Robô de atendimento inicial: só para mensagem nova de cliente em número com o robô ligado
     const d = Array.isArray(body.data) ? body.data[0] : body.data;
-    if (result.handled === 'message' && !d?.key?.fromMe && 'conversation_id' in result) {
+    if (result.handled === 'message' && !d?.key?.fromMe && !result.group && 'conversation_id' in result) {
       const payload = { conversation_id: String(result.conversation_id), external_id: String(d?.key?.id ?? '') };
       // @ts-ignore EdgeRuntime existe no Supabase
       if (instance.bot_enabled) EdgeRuntime.waitUntil(callFn('whatsapp-bot', payload));

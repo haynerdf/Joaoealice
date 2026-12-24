@@ -291,4 +291,61 @@ function sugest(el, content, id) {
   });
 }
 
-window.jeaAudio = { player, mic, sugest };
+/* ------------------------------------------------------------------ postar no status (fotos dos grupos de stories) */
+let instCache = null;
+async function instances(token) {
+  if (instCache && Date.now() - instCache.at < 60000) return instCache.list;
+  const r = await fetch(`${SB_URL}/rest/v1/whatsapp_instances?select=api_instance_key,short_name,name,status&order=created_at`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` },
+  });
+  const list = r.ok ? await r.json() : [];
+  instCache = { at: Date.now(), list };
+  return list;
+}
+function statusBtn(el, url, content, id) {
+  if (!el || el.dataset.jeaSt === id) return;
+  el.dataset.jeaSt = id;
+  const caption = String(content || '').replace(/^👥 [^:]*:?\s*/, '');
+  el.innerHTML = `<button type="button" data-open style="display:flex;align-items:center;gap:6px;margin:2px 0 6px;padding:6px 10px;border-radius:999px;background:#db2777;color:#fff;font-size:12px;font-weight:600">📢 Postar no status</button>`;
+  el.querySelector('[data-open]').onclick = async () => {
+    const token = accessToken();
+    if (!token) { el.textContent = 'Faça login de novo para postar.'; return; }
+    el.innerHTML = '<div style="font-size:12px;color:#64748b;padding:4px 0">Carregando números…</div>';
+    const list = (await instances(token).catch(() => [])).filter((i) => i.api_instance_key);
+    el.innerHTML = `<div style="border:1px solid #fbcfe8;background:#fdf2f8;border-radius:10px;padding:8px;margin:2px 0 6px;font-size:12px;color:#831843">
+      <div style="font-weight:700;margin-bottom:4px">Postar esta foto no status de:</div>
+      ${list.map((i) => `<label style="display:flex;align-items:center;gap:6px;padding:3px 0"><input type="checkbox" value="${esc(i.api_instance_key)}" ${i.status === 'connected' ? 'checked' : 'disabled'}> ${esc(i.short_name || i.name)}${i.status === 'connected' ? '' : ' (desconectado)'}</label>`).join('')}
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button type="button" data-go style="flex:1;padding:6px;border-radius:8px;background:#db2777;color:#fff;font-weight:700">Postar</button>
+        <button type="button" data-cancel style="padding:6px 10px;border-radius:8px;background:#fff;border:1px solid #fbcfe8;color:#9d174d">Cancelar</button>
+      </div>
+      <div data-msg style="margin-top:4px;font-size:11px"></div></div>`;
+    el.querySelector('[data-cancel]').onclick = () => { delete el.dataset.jeaSt; statusBtn(el, url, content, id); };
+    const go = el.querySelector('[data-go]'), msg = el.querySelector('[data-msg]');
+    let armed = false;
+    go.onclick = async () => {
+      const keys = [...el.querySelectorAll('input[type=checkbox]:checked')].map((c) => c.value);
+      if (!keys.length) { msg.textContent = 'Escolha pelo menos um número.'; return; }
+      if (!armed) { armed = true; go.textContent = 'Toque de novo para postar'; go.style.background = '#d97706'; msg.textContent = 'Todos os contatos desses números vão ver.'; return; }
+      go.disabled = true; go.textContent = 'Postando…';
+      try {
+        const r = await fetch(`${SB_URL}/functions/v1/send-message`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+          body: JSON.stringify({ action: 'status', instanceKeys: keys, mediaUrl: url, caption, mediaType: 'image' }),
+        });
+        const j = await r.json().catch(() => ({}));
+        const names = Object.fromEntries(list.map((i) => [i.api_instance_key, i.short_name || i.name]));
+        const okK = Object.entries(j.results || {}).filter(([, v]) => v.ok).map(([k]) => names[k] || k);
+        const bad = Object.entries(j.results || {}).filter(([, v]) => !v.ok).map(([k]) => names[k] || k);
+        if (!okK.length) throw new Error(j.error || 'não postou');
+        el.innerHTML = `<div style="margin:2px 0 6px;padding:6px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:600;display:inline-block">✓ Postado no status: ${esc(okK.join(', '))}${bad.length ? ` · falhou: ${esc(bad.join(', '))}` : ''}</div>`;
+      } catch (e) {
+        go.disabled = false; armed = false; go.textContent = 'Tentar de novo'; go.style.background = '#ef4444'; msg.textContent = 'Não foi possível postar agora.';
+        console.error('status', e);
+      }
+    };
+  };
+}
+
+window.jeaAudio = { player, mic, sugest, statusBtn };

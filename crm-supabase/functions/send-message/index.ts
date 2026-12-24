@@ -4,6 +4,7 @@
 //   action 'status'     → consulta o estado da conexão
 //   action 'disconnect' → desconecta o número
 //   action 'simulate'   → (admin) simula uma mensagem recebida, sem precisar da VPS
+//   action 'status'     → posta foto/vídeo no status (stories) de um ou mais números
 //   action 'delete'     → apaga uma mensagem: enviada pela loja → apaga para todos no WhatsApp;
 //                         recebida do cliente / nota interna → some só da central (o WhatsApp não deixa
 //                         apagar a mensagem no celular do cliente). Marca messages.deleted_at.
@@ -120,6 +121,31 @@ Deno.serve(async (req) => {
       console.error(e);
       return json({ ok: false, error: String(e) }, 500);
     }
+  }
+
+  // Postar foto/vídeo no STATUS (stories) do WhatsApp de um ou mais números da loja
+  if (action === 'status') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const keys: string[] = Array.isArray(body.instanceKeys) ? body.instanceKeys : [body.instanceKey].filter(Boolean);
+    const { mediaUrl, caption } = body;
+    const type = body.mediaType === 'video' ? 'video' : 'image';
+    if (!mediaUrl || !keys.length) return json({ ok: false, error: 'Faltou a foto ou o número' }, 400);
+    // Teste: o gerente pode mandar só para alguns contatos (statusJidList); o normal é todos os contatos
+    const { data: me } = await userClient.from('profiles').select('role').eq('id', auth.user.id).single();
+    const only: string[] | null = me?.role === 'admin' && Array.isArray(body.statusJidList) && body.statusJidList.length ? body.statusJidList : null;
+    const results: Record<string, unknown> = {};
+    for (const key of keys) {
+      const { data: inst } = await userClient.from('whatsapp_instances').select('api_instance_key').eq('api_instance_key', key).maybeSingle();
+      if (!inst) { results[key] = { ok: false, error: 'sem permissão' }; continue; }
+      const r = await evo(`/message/sendStatus/${key}`, 'POST', {
+        type, content: mediaUrl, caption: caption ?? '',
+        ...(only ? { allContacts: false, statusJidList: only } : { allContacts: true }),
+      });
+      if (!r.ok) console.error('status error', key, r.status, JSON.stringify(r.data).slice(0, 300));
+      results[key] = r.ok ? { ok: true, id: r.data?.key?.id ?? null } : { ok: false, error: `WhatsApp ${r.status}` };
+    }
+    const okAll = Object.values(results).every((x: any) => x.ok);
+    return json({ ok: okAll, results });
   }
 
   // RLS: o vendedor só enxerga a instância dele

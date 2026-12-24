@@ -93,3 +93,17 @@ a cada mensagem nova de cliente num número com `whatsapp_instances.bot_enabled 
 `atendimento/index.html`: viewport sem zoom (`maximum-scale=1`), campos com fonte 16 px no celular (o iPhone dava zoom
 ao tocar no campo de 14 px e a tela "abria"), página fixa sem rolar, altura da central = área visível
 (`visualViewport`, acompanha o teclado) e cabeçalho escondido enquanto digita com o teclado aberto.
+
+## Stories (24/12)
+- **Grupos de stories** aparecem na central como conversa (`whatsapp_groups`; hoje "Postar nos storys" no número da
+  Natália e "Storys Outlet" / "Storys outlet postar" no da Magda). Os demais grupos continuam ignorados.
+  Mensagens do grupo vêm com "👥 Nome: …". Robô e sugestão de foto não atuam em grupo.
+- **Postar no status:** cada foto do grupo tem o botão "📢 Postar no status" → escolhe os números → 2 toques.
+  `send-message` `{action:'status', instanceKeys, mediaUrl, caption}` → Evolution `/message/sendStatus` para todos os contatos.
+- **Resposta/reação a status:** quando o cliente responde ou reage a um status, a mensagem chega com a **foto do status**
+  (baixada pela Evolution; se não der, a miniatura que vem na mensagem) e o texto "💬 Respondeu ao seu status: …" /
+  "Reagiu ao seu status com ❤️".
+
+## Atualização automática (24/12)
+A central busca a cada 20 s (e ao voltar para a tela / reconectar) as mensagens dos últimos 30 min e as 80 conversas
+mais recentes, além do tempo real. Não recarrega a página: não perde a conversa aberta nem o texto digitado.

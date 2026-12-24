@@ -12,10 +12,11 @@ const isLid = (j: string) => j.endsWith('@lid');
 export type FetchBase64 = (msg: any) => Promise<{ base64: string; mimetype?: string } | null>;
 
 /** Telefone real e/ou identificador LID do cliente, a partir da chave da mensagem. */
-export function chatIds(key: any): { pn: string | null; lid: string | null; skip: boolean } {
+export function chatIds(key: any): { pn: string | null; lid: string | null; skip: boolean; group?: string } {
   const jids = [String(key?.remoteJid ?? ''), String(key?.remoteJidAlt ?? '')].filter(Boolean);
   const main = jids[0] ?? '';
-  if (!main || main.endsWith('@g.us') || main.endsWith('@broadcast') || main.endsWith('@newsletter')) {
+  if (main.endsWith('@g.us')) return { pn: null, lid: null, skip: true, group: main }; // grupos: só os liberados (whatsapp_groups)
+  if (!main || main.endsWith('@broadcast') || main.endsWith('@newsletter')) {
     return { pn: null, lid: null, skip: true };
   }
   const pnJid = jids.find(isPn);
@@ -73,6 +74,17 @@ async function findOrCreateContact(admin: SupabaseClient, pn: string | null, lid
     if (error && patch.phone) { delete patch.phone; if (Object.keys(patch).length) await admin.from('contacts').update(patch).eq('id', contact.id); }
   }
   return contact;
+}
+
+// Grupos liberados (ex.: grupos de stories), por número
+const groupCache = new Map<string, { at: number; map: Map<string, string> }>();
+export async function allowedGroups(admin: SupabaseClient, instanceId: string): Promise<Map<string, string>> {
+  const hit = groupCache.get(instanceId);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.map;
+  const { data } = await admin.from('whatsapp_groups').select('group_jid, name').eq('instance_id', instanceId).eq('enabled', true);
+  const map = new Map((data ?? []).map((g: any) => [g.group_jid, g.name] as [string, string]));
+  groupCache.set(instanceId, { at: Date.now(), map });
+  return map;
 }
 
 /** Marca a mensagem como apagada (a central mostra "Mensagem apagada"). */
@@ -148,8 +160,12 @@ export async function ingestEvolutionEvent(
 
   const d = Array.isArray(body.data) ? body.data[0] : body.data;
   if (!d?.key?.id) return { handled: 'ignored' };
-  const { pn, lid, skip } = chatIds(d.key);
-  if (skip) return { handled: 'ignored' };
+  const { pn, lid, skip, group } = chatIds(d.key);
+  let groupName: string | null = null;
+  if (group) {
+    groupName = (await allowedGroups(admin, instanceId)).get(group) ?? null;
+    if (!groupName) return { handled: 'ignored' };
+  } else if (skip) return { handled: 'ignored' };
 
   const fromMe = !!d.key.fromMe;
   const m = unwrap(d.message);
@@ -181,6 +197,34 @@ export async function ingestEvolutionEvent(
     content = m.buttonsResponseMessage?.selectedDisplayText ?? m.listResponseMessage?.title
       ?? m.templateButtonReplyMessage?.selectedDisplayText ?? '';
   }
+  // Cliente respondeu (ou reagiu com emoji) a um STATUS da loja: guarda a foto do status junto da mensagem
+  const ctx = d.contextInfo ?? m.extendedTextMessage?.contextInfo ?? mediaMsg?.contextInfo ?? null;
+  let statusB64: string | null = null;
+  if (!fromMe && !group && ctx?.remoteJid === 'status@broadcast' && ctx.quotedMessage) {
+    const qm = unwrap(ctx.quotedMessage);
+    const qMedia = qm.imageMessage ?? qm.videoMessage ?? null;
+    const shortEmoji = content && content.length <= 8 && !/[a-z0-9]/i.test(content);
+    content = shortEmoji ? `Reagiu ao seu status com ${content}` : `💬 Respondeu ao seu status${qm.videoMessage ? ' (vídeo)' : ''}: ${content || '(mídia)'}`;
+    if (!media_type && qMedia) {
+      media_type = 'image';
+      mediaMsg = { mimetype: 'image/jpeg' };
+      if (qm.imageMessage && opts.fetchBase64) {
+        const got = await opts.fetchBase64({ key: { id: ctx.stanzaId, remoteJid: 'status@broadcast', participant: ctx.participant, fromMe: true }, message: qm }).catch(() => null);
+        if (got?.base64) { statusB64 = got.base64; mediaMsg = { mimetype: got.mimetype ?? 'image/jpeg' }; }
+      }
+      if (!statusB64) {
+        const th = qMedia.jpegThumbnail;
+        statusB64 = typeof th === 'string' ? th : th?.data ? Buffer.from(th.data).toString('base64') : null;
+      }
+    }
+  }
+
+  // Grupo liberado: mostra quem mandou
+  if (group) {
+    const who = fromMe ? 'Loja' : (d.pushName && !/^\d+$/.test(String(d.pushName)) ? String(d.pushName) : 'Participante');
+    content = `👥 ${who}${content ? `: ${content}` : ''}`;
+  }
+
   // Mensagens de sistema (apagar, editar, chaves de criptografia...) não aparecem na central
   if (!content && !media_type) return { handled: 'ignored' };
 
@@ -193,9 +237,9 @@ export async function ingestEvolutionEvent(
 
   // Mídia em base64 → Storage
   if (media_type) {
-    let b64: string | undefined = m.base64 ?? d.message?.base64 ?? d.base64;
+    let b64: string | undefined = statusB64 ?? m.base64 ?? d.message?.base64 ?? d.base64;
     let mimetype: string | undefined = mediaMsg?.mimetype;
-    if (!b64 && opts.fetchBase64) {
+    if (!b64 && !statusB64 && opts.fetchBase64 && !(ctx?.remoteJid === 'status@broadcast' && media_type === 'image' && !m.imageMessage)) {
       const got = await opts.fetchBase64(d).catch(() => null);
       if (got?.base64) { b64 = got.base64; mimetype = got.mimetype ?? mimetype; }
     }
@@ -218,7 +262,16 @@ export async function ingestEvolutionEvent(
 
   // Nome: pushName só vale quando é o cliente falando (e não é só número)
   const pushName = !fromMe && d.pushName && !/^\d+$/.test(String(d.pushName)) ? String(d.pushName) : null;
-  const contact = await findOrCreateContact(admin, pn, lid, pushName);
+  let contact: any;
+  if (group) {
+    const gphone = group.split('@')[0];
+    contact = (await admin.from('contacts').select('id').eq('phone', gphone).maybeSingle()).data;
+    if (!contact) {
+      const ins = await admin.from('contacts').insert({ phone: gphone, name: `👥 ${groupName}`, is_group: true }).select('id').single();
+      contact = ins.data ?? (await admin.from('contacts').select('id').eq('phone', gphone).maybeSingle()).data;
+      if (!contact) throw ins.error;
+    }
+  } else contact = await findOrCreateContact(admin, pn, lid, pushName);
 
   // Hora real da mensagem no WhatsApp (nunca no futuro)
   const sentAt = ts > 0 ? new Date(Math.min(ts * 1000, Date.now())).toISOString() : new Date().toISOString();
@@ -247,5 +300,5 @@ export async function ingestEvolutionEvent(
     { onConflict: 'external_id', ignoreDuplicates: true },
   );
   if (error) throw error;
-  return { handled: 'message', conversation_id: conv!.id };
+  return { handled: 'message', conversation_id: conv!.id, group: !!group };
 }
