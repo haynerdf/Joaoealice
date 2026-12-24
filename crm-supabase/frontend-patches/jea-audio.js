@@ -576,4 +576,235 @@ async function refreshSubscription() {
 setInterval(mountBell, 1500);
 setTimeout(refreshSubscription, 4000);
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush };
+/* ------------------------------------------------------------------ arrastar a conversa para o lado (status) */
+// → para a direita: "Em atendimento"   ← para a esquerda: "Finalizar" (ou "Reabrir" se já finalizada)
+(function swipeList() {
+  let st = null; // { el, x0, y0, dx, on, strip }
+  const LIMIT = 90;
+  const strip = (el) => {
+    const r = el.getBoundingClientRect();
+    const d = document.createElement('div');
+    d.className = 'jea-swipe-strip';
+    d.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:0;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font:600 14px system-ui;color:#fff;pointer-events:none`;
+    const fin = el.dataset.jeaQ === 'finalizado';
+    d.innerHTML = `<span>💬 Em atendimento</span><span>${fin ? '↩️ Reabrir' : '✅ Finalizar'}</span>`;
+    document.body.appendChild(d);
+    return d;
+  };
+  const paint = () => {
+    const { el, dx, strip: d } = st;
+    el.style.transform = `translateX(${dx}px)`;
+    const fin = el.dataset.jeaQ === 'finalizado';
+    const hit = Math.abs(dx) >= LIMIT;
+    d.style.background = dx > 0 ? (hit ? '#0284c7' : '#7dd3fc') : (hit ? (fin ? '#d97706' : '#059669') : (fin ? '#fcd34d' : '#6ee7b7'));
+    d.children[0].style.opacity = dx > 0 ? '1' : '0';
+    d.children[1].style.opacity = dx < 0 ? '1' : '0';
+  };
+  const end = (commit) => {
+    if (!st) return;
+    const { el, dx, strip: d, on } = st;
+    el.style.transition = 'transform .18s';
+    el.style.transform = '';
+    setTimeout(() => { el.style.transition = ''; el.style.position = ''; el.style.zIndex = ''; d?.remove(); }, 200);
+    if (on && commit && Math.abs(dx) >= LIMIT) {
+      const id = el.dataset.jeaConv, fin = el.dataset.jeaQ === 'finalizado';
+      const patch = dx > 0 ? { queue_status: 'em_atendimento' } : fin ? { queue_status: 'em_atendimento' } : { queue_status: 'finalizado', unread_count: 0 };
+      if (window.jeaUpdateConv) {
+        window.jeaUpdateConv(id, patch);
+        toast(patch.queue_status === 'finalizado' ? '✅ Atendimento finalizado' : '💬 Voltou para Em atendimento', 2500);
+      }
+    }
+    if (on) { // não abrir a conversa depois de arrastar
+      const block = (e) => { e.stopPropagation(); e.preventDefault(); };
+      el.addEventListener('click', block, { capture: true, once: true });
+      setTimeout(() => el.removeEventListener('click', block, { capture: true }), 400);
+    }
+    st = null;
+  };
+  document.addEventListener('touchstart', (e) => {
+    const el = e.target.closest?.('[data-jea-conv]');
+    if (!el || e.touches.length !== 1) return;
+    st = { el, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, on: false, strip: null };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!st) return;
+    const dx = e.touches[0].clientX - st.x0, dy = e.touches[0].clientY - st.y0;
+    if (!st.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { st = null; return; } // rolando a lista
+      if (Math.abs(dx) < 14) return;
+      st.on = true;
+      st.strip = strip(st.el);
+      st.el.style.position = 'relative';
+      st.el.style.zIndex = '1';
+      st.el.style.transition = 'none';
+    }
+    e.preventDefault();
+    st.dx = Math.max(-160, Math.min(160, dx));
+    paint();
+  }, { passive: false });
+  document.addEventListener('touchend', () => end(true));
+  document.addEventListener('touchcancel', () => end(false));
+})();
+
+/* ------------------------------------------------------------------ câmera + cortar a foto */
+function camBtn(el, attach) {
+  if (!el) return;
+  el._attach = attach;
+  if (el.dataset.ready) return;
+  el.dataset.ready = '1';
+  el.style.cssText = 'position:relative;display:inline-flex';
+  el.innerHTML = `<button type="button" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Câmera" title="Tirar foto ou escolher e cortar" style="font-size:19px;line-height:20px">📷</button>
+    <input type="file" accept="image/*" capture="environment" hidden data-k="cam">
+    <input type="file" accept="image/*" hidden data-k="gal">`;
+  const [btn, cam, gal] = el.children;
+  const pick = (inp) => { inp.value = ''; inp.click(); };
+  btn.onclick = () => {
+    document.querySelectorAll('.jea-cam-menu').forEach((m) => m.remove());
+    const m = document.createElement('div');
+    m.className = 'jea-cam-menu';
+    m.style.cssText = 'position:absolute;bottom:44px;left:0;z-index:60;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);overflow:hidden;min-width:190px';
+    m.innerHTML = `<button type="button" data-a="cam" style="display:block;width:100%;text-align:left;padding:12px 14px;font-size:15px">📸 Tirar foto</button>
+      <button type="button" data-a="gal" style="display:block;width:100%;text-align:left;padding:12px 14px;font-size:15px;border-top:1px solid #f1f5f9">🖼️ Escolher da galeria</button>`;
+    m.onclick = (ev) => {
+      const a = ev.target.closest('[data-a]')?.dataset.a;
+      m.remove();
+      if (a) pick(a === 'cam' ? cam : gal);
+    };
+    el.appendChild(m);
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('click', off); } }), 0);
+  };
+  const onFile = (inp) => () => {
+    const f = inp.files?.[0];
+    if (f) cropper(f, (out) => el._attach?.(out));
+  };
+  cam.onchange = onFile(cam);
+  gal.onchange = onFile(gal);
+}
+
+async function loadImg(file) {
+  // createImageBitmap aplica a rotação da câmera (EXIF) sozinho
+  try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* */ }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise((ok, err) => { img.onload = ok; img.onerror = err; img.src = url; });
+  return img;
+}
+
+async function cropper(file, done) {
+  let src = await loadImg(file);
+  let rot = 0; // 0, 90, 180, 270
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0b0b0f;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none';
+  ov.innerHTML = `
+    <div style="flex:1;position:relative;overflow:hidden" data-r="stage"><canvas data-r="cv" style="position:absolute;left:0;top:0"></canvas>
+      <div data-r="box" style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none">
+        ${['nw', 'ne', 'sw', 'se'].map((c) => `<span data-h="${c}" style="position:absolute;width:26px;height:26px;${c[0] === 'n' ? 'top' : 'bottom'}:-13px;${c[1] === 'w' ? 'left' : 'right'}:-13px;border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`).join('')}
+        <div style="position:absolute;inset:0;background:linear-gradient(#fff6,#fff6) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff6,#fff6) 0 66.6%/100% 1px no-repeat;pointer-events:none"></div>
+      </div></div>
+    <div style="padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#111;color:#fff;font:14px system-ui">
+      <div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px" data-r="ratios">
+        ${[['Livre', 0], ['1:1', 1], ['4:5', 0.8], ['9:16', 9 / 16], ['3:4', 0.75]].map(([l, v]) => `<button type="button" data-v="${v}" style="padding:6px 10px;border-radius:999px;border:1px solid #444;color:#fff;background:transparent">${l}</button>`).join('')}
+        <button type="button" data-rot style="padding:6px 10px;border-radius:999px;border:1px solid #444;color:#fff;background:transparent">⟳ Girar</button>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button type="button" data-cancel style="flex:1;padding:12px;border-radius:12px;background:#333;color:#fff;font-weight:600">Cancelar</button>
+        <button type="button" data-ok style="flex:2;padding:12px;border-radius:12px;background:#22c55e;color:#fff;font-weight:700">✓ Usar foto</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  const $ = (q) => ov.querySelector(q);
+  const stage = $('[data-r=stage]'), cv = $('[data-r=cv]'), box = $('[data-r=box]');
+  let ratio = 0, view = { x: 0, y: 0, w: 0, h: 0, s: 1 }, b = { x: 0, y: 0, w: 0, h: 0 };
+
+  const dims = () => (rot % 180 ? { w: src.height, h: src.width } : { w: src.width, h: src.height });
+  function layout(resetBox) {
+    const W = stage.clientWidth, H = stage.clientHeight, d = dims(), pad = 16;
+    const s = Math.min((W - pad * 2) / d.w, (H - pad * 2) / d.h);
+    view = { w: d.w * s, h: d.h * s, s, x: (W - d.w * s) / 2, y: (H - d.h * s) / 2 };
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = Math.round(view.w * dpr); cv.height = Math.round(view.h * dpr);
+    cv.style.width = view.w + 'px'; cv.style.height = view.h + 'px';
+    cv.style.left = view.x + 'px'; cv.style.top = view.y + 'px';
+    const g = cv.getContext('2d');
+    g.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
+    g.translate(d.w / 2, d.h / 2); g.rotate((rot * Math.PI) / 180);
+    g.drawImage(src, -src.width / 2, -src.height / 2);
+    if (resetBox) setRatio(ratio);
+    else draw();
+  }
+  function setRatio(r) {
+    ratio = r;
+    let w = view.w * 0.9, h = view.h * 0.9;
+    if (r) { if (w / h > r) w = h * r; else h = w / r; }
+    b = { w, h, x: view.x + (view.w - w) / 2, y: view.y + (view.h - h) / 2 };
+    ov.querySelectorAll('[data-v]').forEach((x) => { x.style.background = +x.dataset.v === r ? '#ec4899' : 'transparent'; });
+    draw();
+  }
+  function clamp() {
+    const min = 40;
+    b.w = Math.max(min, Math.min(b.w, view.w)); b.h = Math.max(min, Math.min(b.h, view.h));
+    b.x = Math.max(view.x, Math.min(b.x, view.x + view.w - b.w));
+    b.y = Math.max(view.y, Math.min(b.y, view.y + view.h - b.h));
+  }
+  function draw() { clamp(); Object.assign(box.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); }
+
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); box.setPointerCapture(e.pointerId);
+    drag = { h: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, b: { ...b } };
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = drag.b;
+    if (drag.h === 'move') { b.x = o.x + dx; b.y = o.y + dy; return draw(); }
+    let { x, y, w, h } = o;
+    if (drag.h.includes('e')) w = o.w + dx;
+    if (drag.h.includes('w')) { w = o.w - dx; x = o.x + dx; }
+    if (drag.h.includes('s')) h = o.h + dy;
+    if (drag.h.includes('n')) { h = o.h - dy; y = o.y + dy; }
+    if (ratio) { // mantém a proporção escolhida
+      const nh = w / ratio;
+      if (drag.h.includes('n')) y = o.y + o.h - nh;
+      h = nh;
+    }
+    // não deixa passar da foto
+    if (x < view.x) { w -= view.x - x; x = view.x; if (ratio) h = w / ratio; }
+    if (y < view.y) { h -= view.y - y; y = view.y; if (ratio) w = h * ratio; }
+    if (x + w > view.x + view.w) { w = view.x + view.w - x; if (ratio) h = w / ratio; }
+    if (y + h > view.y + view.h) { h = view.y + view.h - y; if (ratio) { w = h * ratio; if (drag.h.includes('w')) x = o.x + o.w - w; } }
+    if (w < 40 || h < 40) return;
+    b = { x, y, w, h }; draw();
+  });
+  const up = () => { drag = null; };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+
+  const close = () => { ov.remove(); removeEventListener('resize', onResize); };
+  const onResize = () => layout(true);
+  addEventListener('resize', onResize);
+  $('[data-r=ratios]').onclick = (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-rot')) { rot = (rot + 90) % 360; layout(true); } else setRatio(+t.dataset.v);
+  };
+  $('[data-cancel]').onclick = close;
+  $('[data-ok]').onclick = async () => {
+    // recorte na resolução da foto (lado maior até 2048 px)
+    const d = dims(), s = view.s;
+    const sx = (b.x - view.x) / s, sy = (b.y - view.y) / s, sw = b.w / s, sh = b.h / s;
+    const k = Math.min(1, 2048 / Math.max(sw, sh));
+    const full = document.createElement('canvas');
+    full.width = d.w; full.height = d.h;
+    const fg = full.getContext('2d');
+    fg.translate(d.w / 2, d.h / 2); fg.rotate((rot * Math.PI) / 180); fg.drawImage(src, -src.width / 2, -src.height / 2);
+    const out = document.createElement('canvas');
+    out.width = Math.round(sw * k); out.height = Math.round(sh * k);
+    const og = out.getContext('2d');
+    og.imageSmoothingQuality = 'high';
+    og.drawImage(full, sx, sy, sw, sh, 0, 0, out.width, out.height);
+    const blob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.9));
+    close();
+    if (blob) done(new File([blob], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+  };
+  requestAnimationFrame(() => layout(true));
+}
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper };

@@ -151,3 +151,9 @@ foto não estiver na central); se é texto/áudio, "↩️ Respondendo a: “…
   O avatar da central (componente `Ot`, prop `photo`) mostra a foto por cima das iniciais.
 - Resposta a status de VÍDEO: a miniatura agora é lida de qualquer formato do evento e, se faltar, da mensagem guardada
   na Evolution (`fetchRecord` → `/chat/findMessages`). Sem miniatura → fica só o texto (sem quadro vazio).
+
+## Arrastar conversa e câmera com recorte (24/12)
+- Lista de conversas: arrastar → "Em atendimento", arrastar ← "Finalizar" (ou "Reabrir" se finalizada). Usa o
+  `updateConversation` do app (exposto como `window.jeaUpdateConv`), que salva no banco.
+- Botão 📷 no campo de mensagem: "Tirar foto" (câmera) ou "Escolher da galeria" → tela de recorte (Livre, 1:1, 4:5,
+  9:16, 3:4, girar) → a foto cortada entra como anexo, igual ao clipe.
