@@ -257,7 +257,19 @@ export async function ingestEvolutionEvent(
   if (!content && !media_type) return { handled: 'ignored' };
 
   // Já existe? (o webhook e a sincronização podem trazer a mesma mensagem)
-  const { data: exists } = await admin.from('messages').select('id').eq('external_id', d.key.id).maybeSingle();
+  // Mensagem entre dois números da própria loja (ex.: Natália → Magda) tem o MESMO id nos dois lados:
+  // cada número guarda a sua cópia; a segunda ganha o sufixo ~<número> no external_id.
+  const altId = `${d.key.id}~${String(instanceId).slice(0, 8)}`;
+  let extId: string = d.key.id;
+  const sameInstance = async (id: string) => {
+    const { data } = await admin.from('messages').select('id, conversations!inner(instance_id)').eq('external_id', id).maybeSingle();
+    if (!data) return { row: null, other: false };
+    const other = (data as any).conversations?.instance_id !== instanceId;
+    return { row: other ? null : { id: data.id }, other };
+  };
+  let found = await sameInstance(extId);
+  if (found.other) { extId = altId; found = await sameInstance(extId); }
+  const exists = found.row;
   // Áudio gravado na central volta pelo webhook já convertido pelo WhatsApp (ogg/opus):
   // guardamos essa versão, que toca em qualquer aparelho. Qualquer outro repetido é ignorado.
   const refreshAudio = !!exists && fromMe && media_type === 'audio';
@@ -314,19 +326,25 @@ export async function ingestEvolutionEvent(
     conv = ins.data;
   }
 
-  const { error } = await admin.from('messages').upsert(
-    {
-      conversation_id: conv!.id,
-      sender_type: fromMe ? 'agent' : 'customer',
-      content,
-      media_type,
-      media_url,
-      external_id: d.key.id,
-      delivery_status: fromMe ? 'sent' : 'delivered',
-      created_at: sentAt,
-    },
-    { onConflict: 'external_id', ignoreDuplicates: true },
-  );
+  const row = {
+    conversation_id: conv!.id,
+    sender_type: fromMe ? 'agent' : 'customer',
+    content,
+    media_type,
+    media_url,
+    external_id: extId,
+    delivery_status: fromMe ? 'sent' : 'delivered',
+    created_at: sentAt,
+  };
+  let { error } = await admin.from('messages').insert(row);
+  if (error?.code === '23505') {
+    // Chegou junto com a cópia do outro número da loja (ou com a sincronização)
+    const again = await sameInstance(extId);
+    if (again.row || extId === altId) return { handled: 'duplicate' };
+    extId = altId;
+    ({ error } = await admin.from('messages').insert({ ...row, external_id: extId }));
+    if (error?.code === '23505') return { handled: 'duplicate' };
+  }
   if (error) throw error;
-  return { handled: 'message', conversation_id: conv!.id, group: !!group };
+  return { handled: 'message', conversation_id: conv!.id, group: !!group, external_id: extId };
 }

@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     // Robô de atendimento inicial: só para mensagem nova de cliente em número com o robô ligado
     const d = Array.isArray(body.data) ? body.data[0] : body.data;
     if (result.handled === 'message' && !d?.key?.fromMe && !result.group && 'conversation_id' in result) {
-      const payload = { conversation_id: String(result.conversation_id), external_id: String(d?.key?.id ?? '') };
+      const payload = { conversation_id: String(result.conversation_id), external_id: String(result.external_id ?? d?.key?.id ?? '') };
       // @ts-ignore EdgeRuntime existe no Supabase
       if (instance.bot_enabled) EdgeRuntime.waitUntil(callFn('whatsapp-bot', payload));
       // Sugestão de foto para a atendente (nota interna; nunca envia ao cliente)
