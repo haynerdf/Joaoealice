@@ -117,3 +117,8 @@ A Evolution tinha `groupsIgnore: true` nos 3 números, então nenhum grupo chega
 (`groupsIgnore: false`) só em joaoalice-taquaralto e joaoalice-outlet, que têm os grupos de stories.
 A central ignora todos os grupos que não estão em `whatsapp_groups`.
 `private.app_config.history_cutoff` (23/12 00:00) impede a sincronização de trazer de volta o que foi apagado.
+
+## Cliente marcou uma mensagem (24/12)
+Quando o cliente responde marcando uma mensagem, `ingest.ts` usa `contextInfo.stanzaId`: se a marcada é uma foto,
+a mensagem do cliente passa a mostrar **a própria foto** + "↩️ Sobre esta foto: …" (ou a miniatura que vem junto, se a
+foto não estiver na central); se é texto/áudio, "↩️ Respondendo a: “…”". As 47 mensagens de 24/12 foram corrigidas.

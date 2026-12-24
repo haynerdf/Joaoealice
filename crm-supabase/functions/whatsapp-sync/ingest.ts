@@ -219,6 +219,27 @@ export async function ingestEvolutionEvent(
     }
   }
 
+  // Cliente marcou (respondeu) uma mensagem da conversa: mostra junto o que foi marcado
+  if (!group && ctx?.stanzaId && ctx.remoteJid !== 'status@broadcast' && ctx.quotedMessage) {
+    const qm = unwrap(ctx.quotedMessage);
+    const qText = String(qm.conversation ?? qm.extendedTextMessage?.text ?? qm.imageMessage?.caption ?? qm.videoMessage?.caption ?? '').trim();
+    const { data: q } = await admin.from('messages').select('content, media_url, media_type').eq('external_id', ctx.stanzaId).maybeSingle();
+    const quotedImage = (q?.media_type === 'image' && q.media_url) || qm.imageMessage || qm.stickerMessage;
+    if (!media_type && quotedImage) {
+      media_type = 'image';
+      if (q?.media_type === 'image' && q.media_url) media_url = q.media_url;      // a própria foto, já guardada
+      else {
+        const th = (qm.imageMessage ?? qm.stickerMessage)?.jpegThumbnail;          // senão, a miniatura que vem junto
+        statusB64 = typeof th === 'string' ? th : th?.data ? Buffer.from(th.data).toString('base64') : null;
+        mediaMsg = { mimetype: 'image/jpeg' };
+      }
+      content = `↩️ Sobre esta foto${q?.content && q.media_type === 'image' && !/^(figurinha)$/i.test(q.content) ? ` (${q.content})` : ''}: ${content || '(mídia)'}`;
+    } else {
+      const ref = qText || (q?.content ?? '') || (qm.audioMessage ? 'áudio' : qm.videoMessage ? 'vídeo' : qm.documentMessage ? 'documento' : '');
+      if (ref) content = `↩️ Respondendo a: “${ref.slice(0, 90)}${ref.length > 90 ? '…' : ''}”\n${content}`;
+    }
+  }
+
   // Grupo liberado: mostra quem mandou
   if (group) {
     const who = fromMe ? 'Loja' : (d.pushName && !/^\d+$/.test(String(d.pushName)) ? String(d.pushName) : 'Participante');
@@ -235,8 +256,8 @@ export async function ingestEvolutionEvent(
   const refreshAudio = !!exists && fromMe && media_type === 'audio';
   if (exists && !refreshAudio) return { handled: 'duplicate' };
 
-  // Mídia em base64 → Storage
-  if (media_type) {
+  // Mídia em base64 → Storage (a não ser que já tenhamos o link, ex.: foto marcada pelo cliente)
+  if (media_type && !media_url) {
     let b64: string | undefined = statusB64 ?? m.base64 ?? d.message?.base64 ?? d.base64;
     let mimetype: string | undefined = mediaMsg?.mimetype;
     if (!b64 && !statusB64 && opts.fetchBase64 && !(ctx?.remoteJid === 'status@broadcast' && media_type === 'image' && !m.imageMessage)) {
