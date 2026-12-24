@@ -198,7 +198,10 @@ Deno.serve(async (req) => {
 
     if (evolutionReady) {
       const number = await destination(conversationId, phone);
-      const r = mediaUrl && mediaType
+      const r = mediaUrl && mediaType === 'audio'
+        // Áudio vai como mensagem de voz (a Evolution converte qualquer formato para ogg/opus)
+        ? await evo(`/message/sendWhatsAppAudio/${name}`, 'POST', { number, audio: mediaUrl, encoding: true })
+        : mediaUrl && mediaType
         ? await evo(`/message/sendMedia/${name}`, 'POST', {
             number, mediatype: mediaType, media: mediaUrl, caption: content ?? '', fileName,
           })
@@ -212,7 +215,17 @@ Deno.serve(async (req) => {
       warning = 'evolution_not_configured';
     }
 
-    // upsert: o webhook da Evolution pode registrar esta mesma mensagem (fromMe) antes de nós
+    // O webhook da Evolution pode ter registrado esta mensagem (fromMe) antes de nós:
+    // aí só marcamos o atendente, sem trocar a mídia já convertida pelo WhatsApp.
+    if (externalId) {
+      const { data: existing } = await admin.from('messages').select('id').eq('external_id', externalId).maybeSingle();
+      if (existing) {
+        const { data: msg, error } = await admin.from('messages')
+          .update({ agent_id: auth.user.id, sender_type: 'agent' }).eq('id', existing.id).select('*').single();
+        if (error) return json({ ok: false, error: error.message }, 400);
+        return json({ ok: true, externalId, message: msg, warning });
+      }
+    }
     const { data: msg, error } = await userClient.from('messages').upsert({
       conversation_id: conversationId,
       sender_type: 'agent',

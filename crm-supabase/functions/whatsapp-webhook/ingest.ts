@@ -186,7 +186,10 @@ export async function ingestEvolutionEvent(
 
   // Já existe? (o webhook e a sincronização podem trazer a mesma mensagem)
   const { data: exists } = await admin.from('messages').select('id').eq('external_id', d.key.id).maybeSingle();
-  if (exists) return { handled: 'duplicate' };
+  // Áudio gravado na central volta pelo webhook já convertido pelo WhatsApp (ogg/opus):
+  // guardamos essa versão, que toca em qualquer aparelho. Qualquer outro repetido é ignorado.
+  const refreshAudio = !!exists && fromMe && media_type === 'audio';
+  if (exists && !refreshAudio) return { handled: 'duplicate' };
 
   // Mídia em base64 → Storage
   if (media_type) {
@@ -206,6 +209,11 @@ export async function ingestEvolutionEvent(
       const { data: signed } = await admin.storage.from('whatsapp-media').createSignedUrl(path, 60 * 60 * 24 * 365);
       media_url = signed?.signedUrl ?? null;
     }
+  }
+
+  if (refreshAudio) {
+    if (media_url) await admin.from('messages').update({ media_url }).eq('id', exists!.id);
+    return { handled: 'duplicate' };
   }
 
   // Nome: pushName só vale quando é o cliente falando (e não é só número)

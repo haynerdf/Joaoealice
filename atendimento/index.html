@@ -9,6 +9,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Atendimento JA" />
     <title>João e Alice Kids — Central de Atendimento & Vendas</title>
+    <script type="module" crossorigin src="./assets/jea-audio.js"></script>
     <script type="module" crossorigin src="./assets/index-jea359d5.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DHEDsYjP.css">
     <style>
@@ -27,6 +28,9 @@
       .jea-msg:hover .jea-del, .jea-del:focus { opacity: 1; }
       @media (hover: none) { .jea-del { opacity: .55; } }
       .jea-hora { margin-left: 8px; font-style: normal; }
+      /* Áudio: gravar e ouvir */
+      .h-\[42px\] { height: 42px; } .w-\[42px\] { width: 42px; } .text-red-400 { color: #f87171; }
+      @keyframes jea-pulse { 50% { opacity: .5; } } .animate-pulse { animation: jea-pulse 2s cubic-bezier(.4,0,.6,1) infinite; }
     </style>
   </head>
   <body class="bg-slate-100">

@@ -43,3 +43,20 @@ Na aba Atendimento, arraste a borda entre as colunas para alargar ou estreitar a
 e o painel "Cliente & Funil de Vendas" (duplo clique volta ao tamanho padrão). Arrastar o painel do funil
 até o fim, ou clicar no X, recolhe o painel; o botão "◀ Cliente & Funil" à direita o abre de novo.
 A largura fica salva no navegador.
+
+## Áudio: ouvir e gravar pela central (24/12)
+
+- **Ouvir:** os áudios do WhatsApp chegam em OGG/Opus. O player (`atendimento/assets/jea-audio.js`,
+  fonte em `crm-supabase/frontend-patches/jea-audio.js`) toca direto quando o navegador aceita; no iPhone/Safari
+  antigo decodifica o arquivo no próprio navegador (WebAssembly, `ogg-opus-decoder`) e toca como WAV.
+  Tem barra de progresso clicável e velocidade 1x / 1,5x / 2x.
+- **Gravar:** com a caixa de texto vazia, o botão verde vira microfone. Grava, mostra o tempo, lixeira descarta,
+  seta envia. Vai como **mensagem de voz** (`/message/sendWhatsAppAudio`, a Evolution converte para ogg/opus).
+  Quando o WhatsApp devolve o áudio convertido pelo webhook, `ingest.ts` troca o arquivo da central por essa versão.
+- Aplicado direto no build (como as outras mudanças): o build chama `window.jeaAudio.player(...)` e
+  `window.jeaAudio.mic(...)`. Gerar `jea-audio.js`: `esbuild jea-audio.js --bundle --format=esm --splitting --minify`
+  com `--entry-names=jea-audio --chunk-names=jea-opus-[hash]`.
+
+## Limpeza de 24/12/2026
+A pedido do dono, foram excluídas da central as 9.092 mensagens de 01/12 a 22/12 e os 3.367 arquivos delas no
+Storage (função temporária `media-cleanup`, protegida pelo `sync_token`). As conversas foram mantidas.

@@ -1,0 +1,227 @@
+// Áudio da central de atendimento (player + gravador), sem React.
+// O build da central chama:
+//   window.jeaAudio.player(el, url, mine)   → toca o áudio da mensagem (OGG/Opus também no iPhone)
+//   window.jeaAudio.mic(el, { onFile, toast }) → botão de microfone que grava e entrega o arquivo
+// Gerado para atendimento/assets/jea-audio.js com: node build.mjs (esbuild)
+
+const cache = new Map(); // url -> blob url tocável
+let current = null; // um áudio tocando por vez
+
+function canPlayOggOpus() {
+  try { return !!document.createElement('audio').canPlayType('audio/ogg; codecs="opus"'); } catch { return false; }
+}
+
+function toWav(channels, sampleRate) {
+  const n = channels[0]?.length ?? 0;
+  const mono = new Float32Array(n);
+  for (const ch of channels) for (let i = 0; i < n; i++) mono[i] += ch[i] / channels.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const x = Math.max(-1, Math.min(1, mono[i]));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+async function decodeOgg(bytes) {
+  const { OggOpusDecoder } = await import('ogg-opus-decoder');
+  const dec = new OggOpusDecoder();
+  await dec.ready;
+  try {
+    const r = await dec.decodeFile(bytes);
+    return toWav(r.channelData, r.sampleRate);
+  } finally { dec.free(); }
+}
+
+async function playableUrl(url, forceDecode) {
+  const key = (forceDecode ? 'dec:' : '') + url;
+  if (cache.has(key)) return cache.get(key);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const isOgg = bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53; // "OggS"
+  const blob = isOgg && (forceDecode || !canPlayOggOpus())
+    ? await decodeOgg(bytes)
+    : new Blob([bytes], { type: isOgg ? 'audio/ogg' : res.headers.get('content-type') || 'audio/mpeg' });
+  const out = URL.createObjectURL(blob);
+  cache.set(key, out);
+  return out;
+}
+
+const fmt = (s) => {
+  if (!isFinite(s) || s < 0) s = 0;
+  return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+};
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="margin-left:2px"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+  spin: '<span style="width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;display:inline-block;animation:spin 1s linear infinite"></span>',
+  err: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>',
+  send: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+};
+
+const BARS = 30;
+const SPEEDS = [1, 1.5, 2];
+
+/* ------------------------------------------------------------------ player */
+function player(el, url, mine) {
+  if (!el || el.dataset.jeaUrl === String(url)) return;
+  el.dataset.jeaUrl = String(url);
+  el.innerHTML = '';
+  if (!url) {
+    el.className = 'flex w-60 max-w-full items-center gap-2 py-1 text-xs text-slate-500';
+    el.textContent = '🎤 Áudio (arquivo não recebido)';
+    return;
+  }
+  el.className = 'flex w-64 max-w-full items-center gap-2 py-1';
+  el.innerHTML = `
+    <button type="button" data-b class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white" aria-label="Tocar áudio">${ICON.play}</button>
+    <div class="min-w-0 flex-1">
+      <div data-w class="flex h-6 cursor-pointer items-center gap-[2px]">${Array.from({ length: BARS }, (_, i) =>
+        `<span class="w-[3px] rounded-full" style="height:${6 + ((i * 7) % 13) + (i % 3) * 3}px"></span>`).join('')}</div>
+      <div class="flex justify-between text-[10px] text-slate-500"><span data-t>0:00</span><a data-d class="underline" style="display:none" target="_blank" rel="noreferrer">baixar</a></div>
+    </div>
+    <button type="button" data-s class="shrink-0 rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-700" style="display:none">1x</button>`;
+  const btn = el.querySelector('[data-b]'), wave = el.querySelector('[data-w]'), t = el.querySelector('[data-t]');
+  const speedBtn = el.querySelector('[data-s]'), dl = el.querySelector('[data-d]');
+  const bars = [...wave.children];
+  const off = mine ? 'rgba(6,78,59,.25)' : '#cbd5e1';
+  let audio = null, state = 'idle', speed = 1, triedDecode = false;
+
+  const paint = () => {
+    const d = audio && isFinite(audio.duration) ? audio.duration : 0;
+    const c = audio ? audio.currentTime : 0;
+    const pct = d ? (c / d) * 100 : 0;
+    bars.forEach((b, i) => { b.style.background = (i / BARS) * 100 < pct ? '#059669' : off; });
+    if (state !== 'error') t.textContent = fmt(audio && (c || !audio.paused) ? c : d);
+  };
+  const setBtn = () => {
+    btn.innerHTML = state === 'loading' ? ICON.spin : state === 'error' ? ICON.err : audio && !audio.paused ? ICON.pause : ICON.play;
+    btn.style.background = state === 'error' ? '#f87171' : '';
+  };
+  paint();
+
+  const attach = (src) => {
+    if (audio) audio.pause();
+    const a = new Audio(src);
+    a.preload = 'auto';
+    a.playbackRate = speed;
+    a.onloadedmetadata = a.ontimeupdate = paint;
+    a.onplay = () => { if (current && current !== a) current.pause(); current = a; setBtn(); };
+    a.onpause = setBtn;
+    a.onended = () => { a.currentTime = 0; setBtn(); paint(); };
+    audio = a;
+    return a;
+  };
+
+  btn.onclick = async () => {
+    if (audio && state === 'ready') { audio.paused ? audio.play().catch(() => {}) : audio.pause(); return; }
+    if (state === 'loading') return;
+    state = 'loading'; setBtn();
+    try {
+      const a = attach(await playableUrl(url, false));
+      state = 'ready';
+      try { await a.play(); }
+      catch {
+        // o navegador diz que toca OGG mas falhou: decodifica e tenta de novo
+        if (triedDecode) throw new Error('play');
+        triedDecode = true;
+        await attach(await playableUrl(url, true)).play();
+      }
+      speedBtn.style.display = '';
+    } catch {
+      state = 'error';
+      t.textContent = 'Não foi possível tocar';
+      dl.href = url; dl.style.display = '';
+    }
+    setBtn();
+  };
+  wave.onclick = (e) => {
+    if (!audio || !isFinite(audio.duration)) return;
+    const r = wave.getBoundingClientRect();
+    audio.currentTime = Math.max(0, Math.min(audio.duration, ((e.clientX - r.left) / r.width) * audio.duration));
+    paint();
+  };
+  speedBtn.onclick = () => {
+    speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    speedBtn.textContent = speed + 'x';
+    if (audio) audio.playbackRate = speed;
+  };
+}
+
+/* ------------------------------------------------------------------ gravador */
+function mic(el, opts) {
+  if (!el) return;
+  el._jea = opts; // atualiza callbacks a cada render
+  if (el.dataset.jeaMic) return;
+  el.dataset.jeaMic = '1';
+  el.className = 'shrink-0';
+  el.innerHTML = `<button type="button" class="flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm hover:bg-emerald-600" aria-label="Gravar áudio" title="Gravar áudio">${ICON.mic}</button>`;
+  el.firstChild.onclick = () => startRecording(el);
+}
+
+async function startRecording(el) {
+  const toast = (m) => el._jea?.toast?.(m, 'warning');
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    toast('Este navegador não grava áudio. Use o Chrome, Edge ou Safari atualizado.');
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch {
+    toast('Libere o microfone para a central no navegador (cadeado ao lado do endereço) e tente de novo.');
+    return;
+  }
+  const mime = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
+  const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks = [];
+  let send = false;
+  const started = Date.now();
+
+  // Barra de gravação por cima da linha de digitação
+  const row = el.parentElement;
+  const prevPos = row.style.position;
+  row.style.position = 'relative';
+  const bar = document.createElement('div');
+  bar.className = 'absolute inset-0 z-10 flex items-center gap-2 bg-white';
+  bar.innerHTML = `
+    <button type="button" data-x class="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600" aria-label="Descartar áudio">${ICON.trash}</button>
+    <div class="flex h-[42px] flex-1 items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 text-sm text-red-700">
+      <span class="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500"></span>Gravando… <span data-t>0:00</span>
+      <span class="ml-auto hidden text-[11px] text-red-400 sm:inline">toque em enviar quando terminar</span>
+    </div>
+    <button type="button" data-ok class="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm hover:bg-emerald-600" aria-label="Enviar áudio">${ICON.send}</button>`;
+  row.appendChild(bar);
+  const timer = setInterval(() => { bar.querySelector('[data-t]').textContent = fmt((Date.now() - started) / 1000); }, 250);
+
+  const finish = () => {
+    clearInterval(timer);
+    bar.remove();
+    row.style.position = prevPos;
+    stream.getTracks().forEach((t) => t.stop());
+  };
+  mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  mr.onstop = () => {
+    finish();
+    const type = (mr.mimeType || mime || 'audio/webm').split(';')[0];
+    const blob = new Blob(chunks, { type });
+    if (!send || blob.size < 1000) return;
+    const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+    el._jea?.onFile?.(new File([blob], `audio-${Date.now()}.${ext}`, { type }));
+  };
+  bar.querySelector('[data-x]').onclick = () => { send = false; mr.stop(); };
+  bar.querySelector('[data-ok]').onclick = () => { send = true; mr.stop(); };
+  mr.start(250);
+}
+
+window.jeaAudio = { player, mic };
