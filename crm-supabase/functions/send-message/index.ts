@@ -4,6 +4,7 @@
 //   action 'status'     → consulta o estado da conexão
 //   action 'disconnect' → desconecta o número
 //   action 'simulate'   → (admin) simula uma mensagem recebida, sem precisar da VPS
+//   action 'location'   → envia o pin de localização da loja (store_locations)
 //   action 'status'     → posta foto/vídeo no status (stories) de um ou mais números
 //   action 'delete'     → apaga uma mensagem: enviada pela loja → apaga para todos no WhatsApp;
 //                         recebida do cliente / nota interna → some só da central (o WhatsApp não deixa
@@ -121,6 +122,34 @@ Deno.serve(async (req) => {
       console.error(e);
       return json({ ok: false, error: String(e) }, 500);
     }
+  }
+
+  // Enviar o PIN de localização da loja (mensagem de localização do WhatsApp) para o cliente da conversa
+  if (action === 'location') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key), contacts(phone, is_group)').eq('id', body.conversationId).maybeSingle();
+    const name = (conv as any)?.whatsapp_instances?.api_instance_key;
+    if (!conv || !name) return json({ ok: false, error: 'Conversa sem permissão' }, 403);
+    if ((conv as any).contacts?.is_group) return json({ ok: false, error: 'Não envia localização em grupo' }, 400);
+    const { data: loc } = await userClient.from('store_locations').select('*').eq('id', body.locationId).maybeSingle();
+    if (!loc) return json({ ok: false, error: 'Localização não encontrada' }, 404);
+    const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
+    const r = await evo(`/message/sendLocation/${name}`, 'POST', {
+      number, name: loc.name, address: loc.address, latitude: loc.latitude, longitude: loc.longitude,
+    });
+    if (!r.ok) {
+      console.error('location error', r.status, JSON.stringify(r.data).slice(0, 300));
+      return json({ ok: false, error: `Falha no WhatsApp (${r.status})` }, 502);
+    }
+    const externalId = r.data?.key?.id ?? null;
+    const content = `📍 ${loc.name}\n${loc.address}\nhttps://maps.google.com/?q=${loc.latitude},${loc.longitude}`;
+    const row = { conversation_id: conv.id, sender_type: 'agent', agent_id: auth.user.id, content, external_id: externalId, delivery_status: 'sent' };
+    const { data: existing } = externalId ? await admin.from('messages').select('id').eq('external_id', externalId).maybeSingle() : { data: null };
+    const { data: msg } = existing
+      ? await admin.from('messages').update({ agent_id: auth.user.id, content }).eq('id', existing.id).select('*').single()
+      : await admin.from('messages').insert(row).select('*').single();
+    return json({ ok: true, message: msg });
   }
 
   // Postar foto/vídeo no STATUS (stories) do WhatsApp de um ou mais números da loja

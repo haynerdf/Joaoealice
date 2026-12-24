@@ -122,3 +122,10 @@ A central ignora todos os grupos que não estão em `whatsapp_groups`.
 Quando o cliente responde marcando uma mensagem, `ingest.ts` usa `contextInfo.stanzaId`: se a marcada é uma foto,
 a mensagem do cliente passa a mostrar **a própria foto** + "↩️ Sobre esta foto: …" (ou a miniatura que vem junto, se a
 foto não estiver na central); se é texto/áudio, "↩️ Respondendo a: “…”". As 47 mensagens de 24/12 foram corrigidas.
+
+## Localização e "puxar para atualizar" (24/12)
+- Botão 📍 na caixa de mensagem → escolhe a loja (`store_locations`) → 2 toques → envia o **pin de localização**
+  do WhatsApp (`send-message` `{action:'location'}` → Evolution `/message/sendLocation`). Localizações recebidas
+  aparecem com o link do Google Maps.
+- `atendimento/index.html`: puxar a tela para baixo (com a lista/conversa no topo) recarrega a central, também no app
+  instalado na tela inicial.

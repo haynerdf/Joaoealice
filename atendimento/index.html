@@ -32,6 +32,48 @@
         fit();
       })();
     </script>
+    <script>
+      // Puxar a tela para baixo recarrega a central (como no navegador), também no app instalado
+      (function () {
+        var startY = 0, pulling = false, dist = 0, ind;
+        function scroller(el) {
+          while (el && el !== document.body) {
+            var st = getComputedStyle(el);
+            if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 2) return el;
+            el = el.parentElement;
+          }
+          return null;
+        }
+        function indicator() {
+          if (ind) return ind;
+          ind = document.createElement('div');
+          ind.style.cssText = 'position:fixed;left:50%;top:0;z-index:9998;transform:translate(-50%,-60px);transition:transform .15s;background:#fff;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:8px 14px;font:600 13px system-ui;color:#db2777';
+          document.body.appendChild(ind);
+          return ind;
+        }
+        document.addEventListener('touchstart', function (e) {
+          if (e.touches.length !== 1 || document.querySelector('[data-box]')) return;
+          var sc = scroller(e.target);
+          if (sc && sc.scrollTop > 0) return;           // só quando a lista/conversa já está no topo
+          if (e.target.closest && e.target.closest('textarea,input,select,.jea-sug-row')) return;
+          startY = e.touches[0].clientY; pulling = true; dist = 0;
+        }, { passive: true });
+        document.addEventListener('touchmove', function (e) {
+          if (!pulling) return;
+          dist = e.touches[0].clientY - startY;
+          if (dist <= 0) { indicator().style.transform = 'translate(-50%,-60px)'; return; }
+          var i = indicator(), d = Math.min(dist, 140);
+          i.textContent = dist > 90 ? '↻ Solte para atualizar' : '↓ Puxe para atualizar';
+          i.style.transform = 'translate(-50%,' + (d / 2 - 10) + 'px)';
+        }, { passive: true });
+        document.addEventListener('touchend', function () {
+          if (!pulling) return;
+          pulling = false;
+          if (dist > 90) { indicator().textContent = 'Atualizando…'; setTimeout(function () { location.reload(); }, 150); }
+          else if (ind) ind.style.transform = 'translate(-50%,-60px)';
+        });
+      })();
+    </script>
     <script type="module" crossorigin src="./assets/jea-audio.js"></script>
     <script type="module" crossorigin src="./assets/index-jea359d5.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DHEDsYjP.css">

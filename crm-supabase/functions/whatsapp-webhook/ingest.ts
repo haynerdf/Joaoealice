@@ -188,7 +188,14 @@ export async function ingestEvolutionEvent(
     const doc = m.documentMessage ?? m.documentWithCaptionMessage?.message?.documentMessage;
     media_type = 'document'; mediaMsg = doc; content = doc?.fileName ?? 'Documento';
   } else if (m.stickerMessage) { media_type = 'image'; mediaMsg = m.stickerMessage; content = 'Figurinha'; }
-  else if (!content && m.locationMessage) content = '📍 Localização enviada';
+  else if (!content && (m.locationMessage || m.liveLocationMessage)) {
+    const L = m.locationMessage ?? m.liveLocationMessage;
+    const lat = L?.degreesLatitude, lng = L?.degreesLongitude;
+    const label = [L?.name, L?.address].filter(Boolean).join(' — ');
+    content = lat != null && lng != null
+      ? `📍 ${m.liveLocationMessage ? 'Localização em tempo real' : 'Localização'}${label ? `: ${label}` : ''}\nhttps://maps.google.com/?q=${lat},${lng}`
+      : '📍 Localização enviada';
+  }
   else if (!content && (m.contactMessage || m.contactsArrayMessage)) content = '👤 Contato enviado';
   else if (!content && m.reactionMessage) {
     if (!m.reactionMessage.text) return { handled: 'ignored' }; // reação removida

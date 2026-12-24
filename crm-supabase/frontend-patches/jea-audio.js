@@ -395,4 +395,53 @@ document.addEventListener('click', (e) => {
   openPhoto(img.currentSrc || img.src);
 }, true);
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto };
+/* ------------------------------------------------------------------ enviar localização da loja */
+function locBtn(el, convId) {
+  if (!el) return;
+  el._conv = convId;
+  if (el.dataset.jeaLoc) return;
+  el.dataset.jeaLoc = '1';
+  el.style.position = 'relative';
+  el.innerHTML = `<button type="button" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Enviar localização" title="Enviar localização da loja" style="font-size:19px;line-height:20px">📍</button>`;
+  const btn = el.firstChild;
+  btn.onclick = async () => {
+    if (el.querySelector('[data-menu]')) { el.querySelector('[data-menu]').remove(); return; }
+    const token = accessToken();
+    if (!token) return;
+    const menu = document.createElement('div');
+    menu.dataset.menu = '1';
+    menu.style.cssText = 'position:absolute;bottom:100%;left:0;z-index:30;margin-bottom:6px;width:270px;max-width:80vw;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;font-size:13px;color:#334155';
+    menu.innerHTML = '<div style="padding:4px">Carregando…</div>';
+    el.appendChild(menu);
+    const r = await fetch(`${SB_URL}/rest/v1/store_locations?select=id,name,address,latitude,longitude&order=sort`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` } });
+    const locs = r.ok ? await r.json() : [];
+    if (!locs.length) { menu.innerHTML = '<div style="padding:4px">Nenhuma localização cadastrada.</div>'; return; }
+    menu.innerHTML = `<div style="font-weight:700;padding:2px 4px 6px">Enviar a localização da loja</div>` + locs.map((l) => `
+      <div style="border:1px solid #f1f5f9;border-radius:10px;padding:8px;margin-bottom:6px">
+        <div style="font-weight:600;color:#0f172a">📍 ${esc(l.name)}</div>
+        <div style="font-size:11px;color:#64748b;margin:2px 0 6px">${esc(l.address)}</div>
+        <button type="button" data-id="${esc(l.id)}" style="width:100%;padding:6px;border-radius:8px;background:#10b981;color:#fff;font-weight:700;font-size:12px">Enviar localização</button>
+      </div>`).join('');
+    menu.querySelectorAll('button[data-id]').forEach((b) => {
+      let armed = false;
+      b.onclick = async () => {
+        if (!armed) { armed = true; b.textContent = 'Toque de novo para enviar'; b.style.background = '#d97706'; return; }
+        b.disabled = true; b.textContent = 'Enviando…';
+        try {
+          const res = await fetch(`${SB_URL}/functions/v1/send-message`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+            body: JSON.stringify({ action: 'location', conversationId: el._conv, locationId: b.dataset.id }),
+          });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok || !j.ok) throw new Error(j.error || res.status);
+          b.textContent = 'Enviada ✓'; b.style.background = '#64748b';
+          window.jeaRefresh && window.jeaRefresh();
+          setTimeout(() => menu.remove(), 1200);
+        } catch (e) { b.disabled = false; armed = false; b.textContent = 'Falhou — tentar de novo'; b.style.background = '#ef4444'; }
+      };
+    });
+  };
+  document.addEventListener('click', (e) => { const m = el.querySelector('[data-menu]'); if (m && !el.contains(e.target)) m.remove(); });
+}
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn };
