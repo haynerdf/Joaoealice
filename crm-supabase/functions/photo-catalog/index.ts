@@ -142,7 +142,7 @@ async function analyze(limit: number) {
   if (!ANTHROPIC_KEY) return { analyzed: 0, needs_key: true };
   const { data: pend } = await admin.from('product_photos').select('message_id, media_url').eq('status', 'pending')
     .order('sent_at', { ascending: false }).limit(limit);
-  let ok = 0, err = 0;
+  let ok = 0, err = 0, busy = 0;
   for (const p of pend ?? []) {
     try {
       const r = await fetch(p.media_url);
@@ -158,17 +158,24 @@ async function analyze(limit: number) {
         method: 'POST',
         headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: MODEL, max_tokens: 300,
+          model: MODEL, max_tokens: 2000,
           messages: [{ role: 'user', content: [
             { type: 'image', source: { type: 'base64', media_type: mt, data: buf.toString('base64') } },
             { type: 'text', text: PROMPT },
           ] }],
         }),
       });
-      const j = await ai.json();
-      if (!ai.ok) throw new Error(`IA ${ai.status}: ${JSON.stringify(j).slice(0, 200)}`);
-      const txt = String(j.content?.[0]?.text ?? '');
-      const o = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      const raw = await ai.text();
+      if (!ai.ok || !raw) {
+        // Limite de uso / sobrecarga da API: deixa na fila e tenta na próxima rodada
+        if (!raw || [408, 429, 500, 502, 503, 504, 529].includes(ai.status)) { busy++; if (busy >= 2) break; continue; }
+        throw new Error(`IA ${ai.status}: ${raw.slice(0, 200)}`);
+      }
+      const j = JSON.parse(raw);
+      const txt = (Array.isArray(j.content) ? j.content : []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
+      const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
+      if (a < 0 || z < a) throw new Error(`resposta sem JSON (stop=${j.stop_reason}): ${txt.slice(0, 160)}`);
+      const o = JSON.parse(txt.slice(a, z + 1));
       const colors = (Array.isArray(o.cores) ? o.cores : []).map((c: string) => COLOR_ALIASES[norm(c)] ?? norm(c)).slice(0, 4);
       await admin.from('product_photos').update({
         status: 'done', is_product: !!o.produto, item: Object.keys(ITEMS).includes(o.item) ? o.item : 'outro',
@@ -181,7 +188,7 @@ async function analyze(limit: number) {
       await admin.from('product_photos').update({ status: 'error', error: String(e).slice(0, 300), analyzed_at: new Date().toISOString() }).eq('message_id', p.message_id);
     }
   }
-  return { analyzed: ok, errors: err };
+  return { analyzed: ok, errors: err, busy };
 }
 
 // ----------------------------------------------------------------- sugerir
