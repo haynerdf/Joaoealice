@@ -66,6 +66,9 @@ Função `whatsapp-bot` (verify_jwt = false, autentica pelo `sync_token`), chama
 a cada mensagem nova de cliente num número com `whatsapp_instances.bot_enabled = true` (hoje só **Outlet Baby / Magda**).
 - Saudação por horário (bom dia / boa tarde / boa noite) + "Bem-vindo(a) à João e Alice Kids! Em que podemos te ajudar?"
 - Depois, uma pergunta por vez: **menino ou menina** e **idade/tamanho** (pula o que o cliente já disse).
+  O sexo também é deduzido pelo produto: vestido, saia, laço, tiara, maiô, biquíni, calcinha, sapatilha, collant,
+  roupa de balé → menina; cueca, sunga, gravata, suspensório, terno → menino. Peças que servem aos dois
+  (conjunto, body, meia, calça...) → pergunta.
 - No fim: "uma de nossas atendentes vai te responder" + **nota interna** com o resumo (Procura / Para / Idade).
 - Só atua em conversa **sem atendente**; sai se uma atendente assumir ou responder (central ou celular);
   não recomeça na mesma conversa por 24 h; não interrompe se a loja falou com o cliente nas últimas 12 h.

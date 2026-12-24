@@ -19,13 +19,21 @@ const HOURS_24 = 24 * 3600_000;
 const norm = (s: string) => (s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const NUM: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
 
+// Peças que só existem para menina / para menino (as que servem aos dois — conjunto, body, meia — ficam de fora)
+const FEMALE_ITEMS = /\b(vestid\w*|saias?|saia[- ]short\w*|tiaras?|lac(o|os|inho|inhos)|presilhas?|faixa de cabelo|faixinhas?|mai(o|os)|biquin\w*|calcinhas?|sutias?|sapatilhas?|collant\w*|tutu|roupa de (ballet|bale)|ballet|bale|bolsinha)\b/;
+const MALE_ITEMS = /\b(cuecas?|sungas?|gravat\w*|suspensori\w*|ternos?|gravata borboleta)\b/;
+
 function detectGender(text: string): string | null {
   const t = norm(text);
   if (/\b(unissex|tanto faz|neutr[oa])\b/.test(t)) return 'unissex';
   const m = /\b(menino|meninos|masculin\w*|garoto|filho|neto|sobrinho|bebe menino)\b/.test(t);
   const f = /\b(menina|meninas|feminin\w*|garota|filha|neta|sobrinha)\b/.test(t);
   if (m && f) return 'menino e menina';
-  return m ? 'menino' : f ? 'menina' : null;
+  if (m || f) return m ? 'menino' : 'menina';
+  // Sem dizer o sexo, o próprio produto já indica (vestido é de menina, cueca é de menino...)
+  const pf = FEMALE_ITEMS.test(t), pm = MALE_ITEMS.test(t);
+  if (pf && pm) return 'menino e menina';
+  return pf ? 'menina' : pm ? 'menino' : null;
 }
 
 function detectAge(text: string): string | null {
@@ -57,13 +65,14 @@ function greeting() {
 
 const Q_NEED = 'Em que podemos te ajudar? O que você está procurando? 🛍️';
 const Q_GENDER = 'É para menino ou menina? 👦👧';
-const Q_AGE = 'E qual a idade (ou tamanho)? Ex.: recém-nascido, 6 meses, 2 anos 🎀';
+const qAge = (g?: string) =>
+  `E qual a idade${g === 'menina' ? ' dela' : g === 'menino' ? ' dele' : ''} (ou o tamanho)? Ex.: recém-nascido, 6 meses, 2 anos 🎀`;
 const FINISH = 'Perfeito, obrigada! 🥰 Já anotei tudo aqui e uma de nossas atendentes vai te responder em instantes.';
 
 function nextQuestion(d: any): { text: string; step: string } {
   if (!d.need) return { text: Q_NEED, step: 'need' };
   if (!d.gender) return { text: Q_GENDER, step: 'gender' };
-  if (!d.age) return { text: Q_AGE, step: 'age' };
+  if (!d.age) return { text: qAge(d.gender), step: 'age' };
   return { text: FINISH, step: 'done' };
 }
 
