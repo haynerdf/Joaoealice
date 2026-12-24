@@ -246,7 +246,8 @@ function sugest(el, content, id) {
   const text = String(content).replace(/\[\[jea-sug:[^\]]*\]\]/, '').trim();
   let data = null;
   try { data = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch {}
-  const head = text.split('\n').slice(0, 2).map(esc).join('<br>');
+  const lines = text.split('\n'); const cut = lines.findIndex((l) => /^\d\)/.test(l));
+  const head = lines.slice(0, cut < 0 ? 2 : cut).map((l) => l.startsWith('⚠️') ? `<b style="color:#b45309">${esc(l)}</b>` : esc(l)).join('<br>');
   if (!data?.items?.length) { el.className = 'whitespace-pre-wrap text-sm text-amber-900'; el.textContent = text; return; }
   el.className = 'text-sm text-amber-900';
   el.innerHTML = `<div class="mb-1.5">${head}</div>

@@ -135,7 +135,8 @@ Deno.serve(async (req) => {
   const lastBot = [...list].reverse().find((m) => m.sender_type === 'agent');
   const burst = list.filter((m) => m.sender_type === 'customer' && (!lastBot || m.created_at > lastBot.created_at));
   const text = burst.map((m) => m.content ?? '').join(' \n');
-  const said = burst.map(describe).join(' / ');
+  // O que o cliente disse, sem os "oi / bom dia" soltos
+  const said = burst.filter((m) => m.media_type || meaningful(m.content ?? '')).map(describe).join(' / ') || burst.map(describe).join(' / ');
 
   const step = isNew ? 'start' : sess.step;
   if (step === 'start') {
@@ -143,6 +144,10 @@ Deno.serve(async (req) => {
   } else if (step === 'need') data.need = said;
   else if (step === 'gender') data.gender = detectGender(text) ?? said;
   else if (step === 'age') data.age = detectAge(text) ?? said;
+  // Pedido ainda vago (só foto/saudação) e agora o cliente disse o produto → completa
+  if (step !== 'start' && step !== 'need' && meaningful(text) && (!data.need || !meaningful(String(data.need).replace(/\(mandou (foto|áudio)\)/g, '')))) {
+    data.need = data.need ? `${data.need} / ${text}` : text;
+  }
   data.gender ??= detectGender(text) ?? undefined;
   data.age ??= detectAge(text) ?? undefined;
 
@@ -191,6 +196,14 @@ Deno.serve(async (req) => {
       conversation_id: convId, sender_type: 'internal_note', agent_id: null, delivery_status: 'sent',
       content: `🤖 Atendimento automático\nProcura: ${data.need ?? '—'}\nPara: ${data.gender ?? '—'}\nIdade/tamanho: ${data.age ?? '—'}`,
     });
+    // Pede ao catálogo fotos parecidas com o que o cliente quer (vira nota para a atendente)
+    try {
+      await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/photo-catalog`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-sync-token': String(cfg.sync_token) },
+        body: JSON.stringify({ action: 'suggest', conversation_id: convId, text: [data.need, data.gender, data.age].filter(Boolean).join(' ') }),
+      });
+    } catch (e) { console.error('sugestão de foto', String(e)); }
   }
   return out({ enviado: true, step: q.step, data });
 });

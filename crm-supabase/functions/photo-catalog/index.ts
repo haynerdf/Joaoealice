@@ -205,37 +205,7 @@ async function soldSignal(convIds: string[], after: string): Promise<string | nu
   return null;
 }
 
-async function suggest(convId: string, textIn: string | undefined, dry: boolean, externalId?: string) {
-  const { data: conv } = await admin.from('conversations')
-    .select('id, instance_id, whatsapp_instances(api_instance_key, store_group), contacts(phone, name)').eq('id', convId).maybeSingle();
-  if (!conv) return { skip: 'conversa não encontrada' };
-  const inst = (conv as any).whatsapp_instances;
-
-  let text = textIn ?? '';
-  if (!text) {
-    // O que o cliente pediu nos últimos 30 min (junta "vestido" + "vermelho" + "6 anos" mandados separados)
-    const { data: last } = await admin.from('messages').select('sender_type, content, external_id, created_at').eq('conversation_id', convId)
-      .is('deleted_at', null).neq('sender_type', 'internal_note')
-      .gte('created_at', new Date(Date.now() - 30 * 60_000).toISOString()).order('created_at', { ascending: true });
-    const rows = last ?? [];
-    const lastRow = rows[rows.length - 1];
-    if (!dry && (!lastRow || lastRow.sender_type !== 'customer')) return { skip: 'atendente já respondeu' };
-    if (!dry && externalId && lastRow?.external_id !== externalId) return { skip: 'chegou mensagem mais nova' };
-    text = rows.filter((m) => m.sender_type === 'customer').map((m) => m.content).join(' ');
-  }
-  const item = findItem(text), colors = findColors(text), size = findSize(text), gender = findGender(text);
-  if (!item) return { skip: 'pedido sem produto reconhecido', text };
-  if (!colors.length && !size) return { skip: 'pedido sem cor nem tamanho', item };
-
-  // Não repete a mesma sugestão na conversa em 2 h
-  const { data: prev } = await admin.from('photo_suggestions').select('query, created_at').eq('conversation_id', convId)
-    .gte('created_at', new Date(Date.now() - 2 * 3600_000).toISOString());
-  const qkey = `${item}|${colors.join(',')}|${size ?? ''}`;
-  if (!dry && (prev ?? []).some((p) => p.query === qkey)) return { skip: 'já sugerido há pouco' };
-
-  // Fotos do mesmo estoque (mesma loja física)
-  const { data: sameStore } = await admin.from('whatsapp_instances').select('id').eq('store_group', inst?.store_group ?? '');
-  const instIds = (sameStore ?? []).map((i) => i.id);
+async function searchPhotos(instIds: string[], convId: string, item: string, colors: string[], size: string | null, gender: string | null) {
   const { data: cands } = await admin.from('product_photos')
     .select('message_id, conversation_id, media_url, sent_at, price, size, item, colors, pattern, gender, description, img_hash, conversations(contacts(name))')
     .eq('status', 'done').eq('is_product', true).eq('item', item).in('instance_id', instIds)
@@ -269,25 +239,75 @@ async function suggest(convId: string, textIn: string | undefined, dry: boolean,
     picked.push(p);
     if (picked.length >= 3) break;
   }
+  return { picked, discarded, total: scored.length };
+}
+
+async function suggest(convId: string, textIn: string | undefined, dry: boolean, externalId?: string) {
+  const { data: conv } = await admin.from('conversations')
+    .select('id, instance_id, whatsapp_instances(api_instance_key, store_group), contacts(phone, name)').eq('id', convId).maybeSingle();
+  if (!conv) return { skip: 'conversa não encontrada' };
+  const inst = (conv as any).whatsapp_instances;
+
+  const { data: botSess } = await admin.from('bot_sessions').select('data').eq('conversation_id', convId).maybeSingle();
+  const botIds: string[] = botSess?.data?.sent_ids ?? [];
+  let text = textIn ?? '';
+  if (!text) {
+    // O que o cliente pediu nos últimos 30 min (junta "vestido" + "vermelho" + "6 anos" mandados separados)
+    const { data: last } = await admin.from('messages').select('sender_type, content, external_id, created_at').eq('conversation_id', convId)
+      .is('deleted_at', null).neq('sender_type', 'internal_note')
+      .gte('created_at', new Date(Date.now() - 30 * 60_000).toISOString()).order('created_at', { ascending: true });
+    const rows = (last ?? []).filter((m) => !(m.sender_type === 'agent' && botIds.includes(m.external_id ?? ''))); // ignora o robô
+    const lastRow = rows[rows.length - 1];
+    if (!dry && (!lastRow || lastRow.sender_type !== 'customer')) return { skip: 'atendente já respondeu' };
+    if (!dry && externalId && lastRow?.external_id !== externalId) return { skip: 'chegou mensagem mais nova' };
+    // O robô ainda está perguntando: ele mesmo pede a sugestão quando terminar
+    if (!dry && externalId && botSess && !['done', 'handed'].includes((await admin.from('bot_sessions').select('step').eq('conversation_id', convId).single()).data?.step ?? 'done')) return { skip: 'robô ainda atendendo' };
+    text = rows.filter((m) => m.sender_type === 'customer').map((m) => m.content).join(' ');
+  }
+  const item = findItem(text), colors = findColors(text), size = findSize(text), gender = findGender(text);
+  if (!item) return { skip: 'pedido sem produto reconhecido', text };
+  if (!colors.length && !size) return { skip: 'pedido sem cor nem tamanho', item };
+
+  // Não repete a mesma sugestão na conversa em 2 h
+  const { data: prev } = await admin.from('photo_suggestions').select('query, created_at').eq('conversation_id', convId)
+    .gte('created_at', new Date(Date.now() - 2 * 3600_000).toISOString());
+  const qkey = `${item}|${colors.join(',')}|${size ?? ''}`;
+  if (!dry && (prev ?? []).some((p) => p.query === qkey)) return { skip: 'já sugerido há pouco' };
+
+  // Fotos do mesmo estoque (mesma loja física); se não houver, de outra loja com aviso
+  const { data: allInst } = await admin.from('whatsapp_instances').select('id, store_group, short_name');
+  const same = (allInst ?? []).filter((i) => i.store_group === inst?.store_group).map((i) => i.id);
+  const others = (allInst ?? []).filter((i) => i.store_group !== inst?.store_group);
+  let { picked, discarded, total } = await searchPhotos(same, convId, item, colors, size, gender);
+  let otherStore: string | null = null;
+  if (!picked.length && others.length) {
+    const r = await searchPhotos(others.map((i) => i.id), convId, item, colors, size, gender);
+    if (r.picked.length) {
+      picked = r.picked; discarded = [...discarded, ...r.discarded]; total += r.total;
+      otherStore = [...new Set(others.map((i) => i.short_name))].join('/');
+    }
+  }
   const pedido = [item.replace('_', ' '), colors.join('/'), sizeLabel(size)].filter(Boolean).join(' · ');
-  if (!picked.length) return { skip: 'nenhuma foto disponível', pedido, candidatos: scored.length, descartadas: discarded };
+  if (!picked.length) return { skip: 'nenhuma foto disponível', pedido, candidatos: total, descartadas: discarded };
 
   const items = picked.map((p) => ({
     url: p.media_url, price: p.price, caption: p.price ? brl(Number(p.price)) : '',
     desc: p.description, size: sizeLabel(p.size), from: p.conversations?.contacts?.name ?? 'cliente',
     when: new Date(p.sent_at).toLocaleDateString('pt-BR', { timeZone: 'America/Araguaina', day: '2-digit', month: '2-digit' }),
+    other: otherStore,
   }));
   const lines = items.map((it, i) => `${i + 1}) ${it.desc}${it.price ? ` — ${brl(Number(it.price))}` : ' — sem valor na conversa'}${it.size ? ` · ${it.size}` : ' · tamanho não informado'} · enviada para ${it.from} em ${it.when}`);
   const marker = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, conv: convId, inst: inst?.api_instance_key, phone: (conv as any).contacts?.phone, items }))));
-  const content = `📸 Sugestão de foto (confira o estoque antes de enviar)\nPedido: ${pedido}\n${lines.join('\n')}\n[[jea-sug:${marker}]]`;
+  const warn = otherStore ? `\n⚠️ Fotos de outra loja (${otherStore}): confirme se tem aqui antes de enviar.` : '';
+  const content = `📸 Sugestão de foto (confira o estoque antes de enviar)\nPedido: ${pedido}${warn}\n${lines.join('\n')}\n[[jea-sug:${marker}]]`;
 
-  if (dry) return { dry: true, pedido, sugestoes: items, descartadas: discarded, content };
+  if (dry) return { dry: true, pedido, outra_loja: otherStore, sugestoes: items, descartadas: discarded, content };
   const { data: note, error } = await admin.from('messages').insert({
     conversation_id: convId, sender_type: 'internal_note', agent_id: null, delivery_status: 'sent', content,
   }).select('id').single();
   if (error) return { erro: error.message };
   await admin.from('photo_suggestions').insert({ conversation_id: convId, query: qkey, photo_ids: picked.map((p) => p.message_id), note_id: note.id });
-  return { sugerido: true, pedido, quantidade: items.length, descartadas: discarded };
+  return { sugerido: true, pedido, quantidade: items.length, outra_loja: otherStore, descartadas: discarded };
 }
 
 Deno.serve(async (req) => {
