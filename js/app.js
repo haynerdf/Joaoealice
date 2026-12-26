@@ -9,6 +9,7 @@ import { pickupUnits } from "./units.js";
 import { cartIcon, waIcon, igIcon, ytIcon } from "./icons.js";
 import { initCheckout, openCheckout, hasSavedCustomer } from "./checkout.js";
 import { pictureHtml, hasImg } from "./media.js";
+import { mixProducts } from "./order.js";
 import { showProduct, clearProduct, productFromHash } from "./seo.js";
 
 let settings = {};
@@ -222,14 +223,15 @@ const cardHtml = (p, i, { eager = false } = {}) => `<article class="p${p.pickupO
 
 function renderGrid() {
   const t = $("#q").value.trim().toLowerCase();
-  const list = products.filter((p) => (showFav ? favs.has(p.id) : inCat(p) && (t || !isPiece(p))) && (!t || `${p.name} ${p.ref} ${p.desc || ""}`.toLowerCase().includes(t)));
+  const found = products.filter((p) => (showFav ? favs.has(p.id) : inCat(p) && (t || !isPiece(p))) && (!t || `${p.name} ${p.ref} ${p.desc || ""}`.toLowerCase().includes(t)));
+  const list = t || showFav ? found : mixProducts(found); // busca e favoritos mantêm a ordem normal
   const c = byId(activeCat);
   $("#ttl").textContent = showFav ? "Meus favoritos" : c ? c.name : "Todos os produtos";
   renderFavCount();
   renderFilters();
   $("#num").textContent = `${list.length} ${list.length === 1 ? "produto" : "produtos"}`;
   // "Mais desejados": só na página inicial, sem busca nem filtros
-  const hot = products.filter((p) => p.featured && !p.soldOut).slice(0, 8);
+  const hot = mixProducts(products.filter((p) => p.featured && !p.soldOut && !isPiece(p))).slice(0, 8);
   const showHot = hot.length >= 2 && !t && !activeCat && !showFav;
   $("#hot").hidden = !showHot;
   $("#hotGrid").innerHTML = showHot ? hot.map((p, i) => cardHtml(p, i)).join("") : "";
