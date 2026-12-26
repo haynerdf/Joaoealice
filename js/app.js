@@ -133,8 +133,10 @@ function shareProduct(id) {
   else window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, "_blank", "noopener");
 }
 const sortCats = () => [...cats].sort((a, b) => (a.order || 0) - (b.order || 0));
-const topCats = () => sortCats().filter((c) => !c.parent || !byId(c.parent));
-const subsOf = (id) => sortCats().filter((c) => c.parent === id);
+/** Categoria sem produto não aparece no menu; volta sozinha quando ganhar o primeiro. */
+const catInUse = (c) => !products.length || products.some((p) => p.cat === c.id || byId(p.cat)?.parent === c.id);
+const topCats = () => sortCats().filter((c) => (!c.parent || !byId(c.parent)) && catInUse(c));
+const subsOf = (id) => sortCats().filter((c) => c.parent === id && catInUse(c));
 const inCat = (p) => !activeCat || p.cat === activeCat || byId(p.cat)?.parent === activeCat;
 
 // ---------- Topo, menu e rodapé ----------
@@ -231,7 +233,7 @@ function renderGrid() {
   renderFilters();
   $("#num").textContent = `${list.length} ${list.length === 1 ? "produto" : "produtos"}`;
   // "Mais desejados": só na página inicial, sem busca nem filtros
-  const hot = mixProducts(products.filter((p) => p.featured && !p.soldOut && !isPiece(p))).slice(0, 8);
+  const hot = mixProducts(products.filter((p) => p.featured && !p.soldOut)).slice(0, 20); // inclui peças de quarto marcadas como destaque
   const showHot = hot.length >= 2 && !t && !activeCat && !showFav;
   $("#hot").hidden = !showHot;
   $("#hotGrid").innerHTML = showHot ? hot.map((p, i) => cardHtml(p, i)).join("") : "";
