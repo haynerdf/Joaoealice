@@ -9,6 +9,9 @@ export const esc = (s) =>
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export const money = (v) => BRL.format(Number(v) || 0);
 
+/** Preço à vista válido (menor que o do cartão); 0 quando não há. */
+export const cashOf = (p) => (Number(p.priceCash) > 0 && Number(p.priceCash) < Number(p.price) ? Number(p.priceCash) : 0);
+
 // ---------- Máscaras ----------
 export const maskCEP = (v) => {
   const d = digits(v).slice(0, 8);

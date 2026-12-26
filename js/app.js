@@ -1,6 +1,6 @@
 // Ponto de entrada: carrega o catálogo e liga vitrine, produto, carrinho e checkout.
 import { getSettings, getCategories, getProducts, getReviews, sendReview } from "./api.js";
-import { $, esc, money, digits, maskCEP, storage } from "./utils.js";
+import { $, esc, money, digits, maskCEP, storage, cashOf } from "./utils.js";
 import { STORAGE_KEYS, SITE_URL } from "./config.js";
 import { cart } from "./cart.js";
 import { shipping, mountShippingResult, bindCepForm } from "./shipping.js";
@@ -29,7 +29,24 @@ function openConsult(id) {
   $("#consultList").innerHTML = getSellers(settings).map((v) => `<a class="seller" href="${esc(consultUrl(p, v))}" target="_blank" rel="noopener">${avatar(v, 52)}<span class="who"><b>${esc(v.name)}</b><small>${esc(fmtTel(v.whats))}</small></span><span class="go">${waIcon()}</span></a>`).join("");
   dlg.showModal();
 }
-const priceHtml = (p) => `<div class="pr">${p.price > 0 ? `<b>${money(p.price)}</b>` : '<span class="consult">Sob consulta</span>'}${p.oldPrice > p.price ? `<s>${money(p.oldPrice)}</s>` : ""}</div>`;
+const payHtml = (p) => (p.price > 0 ? `${p.installments > 1 ? `<small class="inst">em até ${p.installments}x de ${money(p.price / p.installments)} sem juros</small>` : ""}${cashOf(p) ? `<div class="cash"><b>${money(cashOf(p))}</b> à vista no Pix ou dinheiro</div>` : ""}` : "");
+/** Peças vendidas dentro de um conjunto (ex.: berço, cômoda e roupeiro de um quarto). */
+const piecesOf = (p) => products.filter((x) => x.setId === p.id && x.id !== p.id);
+const isPiece = (p) => !!p.setId && products.some((x) => x.id === p.setId);
+function priceHtml(p) {
+  const from = p.price > 0 ? [] : piecesOf(p).filter((x) => x.price > 0).map((x) => Number(x.price));
+  if (from.length) return `<div class="prices"><small class="inst">Peças a partir de</small><div class="pr"><b>${money(Math.min(...from))}</b></div></div>`;
+  return `<div class="prices"><div class="pr">${p.price > 0 ? `<b>${money(p.price)}</b>` : '<span class="consult">Sob consulta</span>'}${p.oldPrice > p.price ? `<s>${money(p.oldPrice)}</s>` : ""}</div>${payHtml(p)}</div>`;
+}
+// Peça com tamanho ou várias cores precisa da própria página para o cliente escolher.
+const needsPage = (x) => sizesOf(x).length > 0 || colorsOf(x).length > 1;
+const piecesHtml = (list) => `<section class="pieces" aria-labelledby="pcTitle"><h4 id="pcTitle">Escolha as peças</h4>${list.map((x) => {
+  const buy = x.price > 0 && !x.soldOut && !needsPage(x);
+  const info = `${hasImg(x) ? pictureHtml(x, { sizes: "84px", w: 84, h: 105 }) : ""}<span class="pcinfo"><b>${esc(x.name)}</b>${x.soldOut ? '<span class="consult">Esgotado</span>' : priceHtml(x)}${stockLeft(x) ? `<span class="tag scarce">Restam ${stockLeft(x)}</span>` : ""}</span>`;
+  return buy
+    ? `<label class="pc">${info}<input type="checkbox" data-piece="${esc(x.id)}" aria-label="Escolher ${esc(x.name)}"></label>`
+    : `<div class="pc">${info}${x.soldOut ? "" : x.price > 0 ? `<button type="button" class="btn sm" data-goto="${esc(x.id)}">Escolher</button>` : consultBtn(x, "Consultar")}</div>`;
+}).join("")}<p class="pcsum" id="pcSum" role="status" hidden></p><button type="button" class="btn" id="pcAdd" disabled>Escolha uma ou mais peças</button></section>`;
 /** Vídeo do produto: YouTube/Shorts (player), arquivo .mp4/.webm, ou link externo (Instagram/TikTok). Só https. */
 function videoInfo(raw) {
   let u; try { u = new URL(String(raw || "").trim()); } catch { return null; }
@@ -198,14 +215,14 @@ const cardHtml = (p, i, { eager = false } = {}) => `<article class="p${p.pickupO
           <div class="tags">${badgesHtml(p)}</div>
           ${ratingHtml(p)}
           ${priceHtml(p)}
-          ${p.price > 0 || p.soldOut
-            ? `<button class="btn" data-open="${esc(p.id)}"${p.soldOut ? " disabled" : ""}>Comprar</button>`
+          ${p.price > 0 || p.soldOut || piecesOf(p).length
+            ? `<button class="btn" data-open="${esc(p.id)}"${p.soldOut ? " disabled" : ""}>${piecesOf(p).length && !p.soldOut ? "Escolher peças" : "Comprar"}</button>`
             : `${consultBtn(p, "Consultar")}`}
         </div></article>`;
 
 function renderGrid() {
   const t = $("#q").value.trim().toLowerCase();
-  const list = products.filter((p) => (showFav ? favs.has(p.id) : inCat(p)) && (!t || `${p.name} ${p.ref} ${p.desc || ""}`.toLowerCase().includes(t)));
+  const list = products.filter((p) => (showFav ? favs.has(p.id) : inCat(p) && (t || !isPiece(p))) && (!t || `${p.name} ${p.ref} ${p.desc || ""}`.toLowerCase().includes(t)));
   const c = byId(activeCat);
   $("#ttl").textContent = showFav ? "Meus favoritos" : c ? c.name : "Todos os produtos";
   renderFavCount();
@@ -232,6 +249,7 @@ function openProduct(id) {
   if (out.has(selectedSize[p.id])) delete selectedSize[p.id];
   const colors = colorsOf(p);
   if (colors.length === 1) selectedColor[p.id] = colors[0].name;
+  const pieces = piecesOf(p);
   const hasGuide = sizes.length > 0 && guideRows().length >= 2;
   const dlg = $("#prodDlg");
   dlg.innerHTML = `
@@ -244,15 +262,16 @@ function openProduct(id) {
         ${ratingHtml(p)}
         ${p.ref ? `<div class="rf">Ref: ${esc(p.ref)}</div>` : ""}
         ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ""}
-        ${priceHtml(p)}
+        ${pieces.length && !(p.price > 0) ? "" : priceHtml(p)}
         ${stockLeft(p) ? `<p class="scarcetxt">🔥 Restam só ${stockLeft(p)} unidade${stockLeft(p) > 1 ? "s" : ""}!</p>` : ""}
         ${videoHtml(p)}
-        ${colors.length ? `<div class="optlabel">Cor: <b id="colorName">${esc(selectedColor[p.id] || "escolha")}</b></div><div class="colors" role="group" aria-label="Cor">${colors.map((c) => `<button type="button" class="cl${c.hex ? "" : " txt"}" data-color="${esc(c.name)}" aria-pressed="${selectedColor[p.id] === c.name}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${c.hex ? `<i style="background:${esc(c.hex)}"></i>` : `<span>${esc(c.name)}</span>`}</button>`).join("")}</div>` : ""}
+        ${pieces.length ? piecesHtml(pieces) : ""}
+        ${colors.length && !(pieces.length && !(p.price > 0)) ? `<div class="optlabel">Cor: <b id="colorName">${esc(selectedColor[p.id] || "escolha")}</b></div><div class="colors" role="group" aria-label="Cor">${colors.map((c) => `<button type="button" class="cl${c.hex ? "" : " txt"}" data-color="${esc(c.name)}" aria-pressed="${selectedColor[p.id] === c.name}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${c.hex ? `<i style="background:${esc(c.hex)}"></i>` : `<span>${esc(c.name)}</span>`}</button>`).join("")}</div>` : ""}
         ${sizes.length ? `<div class="optlabel">Tamanho${hasGuide ? ' <button type="button" class="linkbtn guidebtn" data-guide>📏 Guia de medidas</button>' : ""}</div><div class="sizes" role="group" aria-label="Tamanho">${sizes.map((z) => out.has(z) ? `<button class="sz out" disabled aria-label="Tamanho ${esc(z)} esgotado" title="Esgotado">${esc(z)}</button>` : `<button class="sz" data-z="${esc(z)}" aria-pressed="${selectedSize[p.id] === z}">${esc(z)}</button>`).join("")}</div>` : ""}
         <p class="formerr" id="pdErr" role="alert" hidden></p>
         ${p.price > 0 || p.soldOut
-          ? `<button class="btn" id="pdAdd"${p.soldOut ? " disabled" : ""}>${p.soldOut ? "Esgotado" : "Adicionar ao pedido"}</button>`
-          : consultBtn(p, "Consultar preço no WhatsApp")}
+          ? `<button class="btn" id="pdAdd"${p.soldOut ? " disabled" : ""}>${p.soldOut ? "Esgotado" : pieces.length ? "Adicionar o conjunto completo" : "Adicionar ao pedido"}</button>`
+          : pieces.length ? "" : consultBtn(p, "Consultar preço no WhatsApp")}
         ${pickOnly ? `<section class="shipbox"><h4>Entrega</h4><div class="pickonly-note"><b>Apenas retirada na loja</b><p>Este produto não é enviado por transportadora. Você escolhe a unidade para retirar ao finalizar o pedido.</p><ul class="unitlist">${pickupUnits(settings).map((u) => `<li><b>${esc(u.name)}</b>${u.address ? `<br><small>${esc(u.address)}</small>` : ""}</li>`).join("")}</ul></div></section>` : `<section class="shipbox"><h4>Calcular frete</h4>
           <form class="cepform" id="pdCepForm" novalidate><input id="pdCep" inputmode="numeric" placeholder="00000-000" maxlength="9" aria-label="CEP de entrega"><button class="btn alt" type="submit">Calcular</button></form>
           <a class="cephelp" href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener">Não sei meu CEP</a>
@@ -294,6 +313,17 @@ function openProduct(id) {
     try { await sendReview({ productId: p.id, nome, rating: rate, comment: e.target.elements.rvcomment.value.trim() }); $("#rvOk").hidden = false; $("#rvSend").hidden = true; e.target.querySelectorAll("input,textarea,[data-rate]").forEach((x) => (x.disabled = true)); }
     catch (x) { err(x.message); $("#rvSend").disabled = false; }
   };
+  const picked = () => pieces.filter((x) => dlg.querySelector(`[data-piece="${CSS.escape(x.id)}"]`)?.checked);
+  dlg.onchange = (e) => {
+    if (!e.target.dataset.piece) return;
+    const ps = picked(), b = $("#pcAdd"), s = $("#pcSum");
+    const card = ps.reduce((n, x) => n + Number(x.price), 0), cash = ps.reduce((n, x) => n + (cashOf(x) || Number(x.price)), 0);
+    b.disabled = !ps.length;
+    b.textContent = ps.length ? `Adicionar ${ps.length} ${ps.length === 1 ? "peça" : "peças"} ao pedido` : "Escolha uma ou mais peças";
+    s.hidden = !ps.length;
+    s.textContent = `Total: ${money(card)} no cartão${cash < card ? ` ou ${money(cash)} à vista no Pix ou dinheiro` : ""}`;
+    $("#pdErr").hidden = true;
+  };
   dlg.onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -309,6 +339,15 @@ function openProduct(id) {
     else if (b.id === "rvOpen") { $("#rvForm").hidden = false; b.hidden = true; $("#rvForm [name=rvnome]").focus(); }
     else if (b.dataset.rate) { rate = Number(b.dataset.rate); dlg.querySelectorAll("[data-rate]").forEach((x) => { const on = Number(x.dataset.rate) <= rate; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(Number(x.dataset.rate) === rate)); }); $("#rvErr").hidden = true; }
     else if (b.dataset.z) { selectedSize[p.id] = b.dataset.z; $("#pdErr").hidden = true; dlg.querySelectorAll(".sz").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.z === b.dataset.z))); }
+    else if (b.dataset.goto) { dlg.addEventListener("close", () => openProduct(b.dataset.goto), { once: true }); dlg.close(); }
+    else if (b.id === "pcAdd") {
+      const ps = picked();
+      const full = ps.find((x) => Number.isInteger(x.stock) && cart.lines().filter((l) => l.id === x.id).reduce((n, l) => n + l.qty, 0) + 1 > x.stock);
+      if (full) { $("#pdErr").textContent = `Só temos ${full.stock} unidade(s) de ${full.name}.`; $("#pdErr").hidden = false; return; }
+      ps.forEach((x) => cart.add(x.id, "", colorsOf(x)[0]?.name || "", 1));
+      dlg.close();
+      openCart();
+    }
     else if (b.id === "pdAdd") {
       if (sizes.length && !selectedSize[p.id]) { $("#pdErr").textContent = "Escolha o tamanho."; $("#pdErr").hidden = false; return; }
       if (colors.length && !selectedColor[p.id]) { $("#pdErr").textContent = "Escolha a cor."; $("#pdErr").hidden = false; return; }
@@ -330,7 +369,7 @@ function renderCart() {
   $("#tot").textContent = money(cart.subtotal());
   const lines = cart.lines();
   $("#cartLines").innerHTML = lines.length
-    ? lines.map((l) => `<div class="line"><div><b>${esc(l.product.name)}</b>${l.size ? `<small> · tam. ${esc(l.size)}</small>` : ""}${l.color ? `<small> · cor ${esc(l.color)}</small>` : ""}<br><small>${money(l.product.price)}</small></div>
+    ? lines.map((l) => `<div class="line"><div><b>${esc(l.product.name)}</b>${l.size ? `<small> · tam. ${esc(l.size)}</small>` : ""}${l.color ? `<small> · cor ${esc(l.color)}</small>` : ""}<br><small>${money(l.product.price)}${cashOf(l.product) ? ` · à vista ${money(cashOf(l.product))}` : ""}</small></div>
         <div class="qty"><button data-q="-1" data-id="${esc(l.id)}" data-size="${esc(l.size)}" data-color="${esc(l.color)}" aria-label="Menos uma unidade">−</button><span>${l.qty}</span><button data-q="1" data-id="${esc(l.id)}" data-size="${esc(l.size)}" data-color="${esc(l.color)}" aria-label="Mais uma unidade">+</button></div>
         <button class="lk" data-rm="${esc(l.id)}" data-size="${esc(l.size)}" data-color="${esc(l.color)}">Remover</button></div>`).join("")
     : '<p class="muted">Seu pedido está vazio. Escolha um produto e toque em Comprar.</p>';
@@ -348,6 +387,9 @@ function renderTotals() {
   $("#sumSub").textContent = money(sub);
   $("#sumShip").textContent = sel && !stale ? (sel.consult ? "A consultar" : sel.price === 0 ? "Grátis" : money(sel.price)) : "—";
   $("#sumTotal").textContent = money(sub + (sel && !stale ? sel.price : 0));
+  const cash = cart.cashSubtotal();
+  $("#cashRow").hidden = !cash;
+  $("#sumCash").textContent = money(cash + (sel && !stale ? sel.price : 0));
   $("#goCheckout").disabled = !cart.count();
 }
 function openCart() {

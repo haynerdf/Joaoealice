@@ -212,7 +212,7 @@ async function onSubmit(e) {
       items: cart.lines().map((l) => ({ id: l.id, size: l.size, color: l.color, qty: l.qty })),
       shipping: (({ code, name, price, days }) => ({ code, name, price, days, cep: digits(payload.cep) }))(shipping.state.selected),
     });
-    const msg = buildWhatsAppMessage(order, payload, shipping.state.selected);
+    const msg = buildWhatsAppMessage(order, payload, shipping.state.selected, cart.cashSubtotal());
     cart.clear();
     dlg.close();
     const priceChanged = !shipping.state.selected.consult && Math.abs(order.shipping - shipping.state.selected.price) > 0.009;
@@ -236,13 +236,13 @@ async function sendPickup(payload) {
     items: cart.lines().map((l) => ({ id: l.id, size: l.size, color: l.color, qty: l.qty })),
     shipping: { ...ship, cep: "" },
   });
-  const msg = buildWhatsAppMessage(order, c, ship);
+  const msg = buildWhatsAppMessage(order, c, ship, cart.cashSubtotal());
   cart.clear();
   dlg.close();
   onDone({ order, priceChanged: false, sellerName: getSellers().length > 1 ? seller?.name : "", whatsUrl: `https://wa.me/${seller?.whats ?? ""}?text=${encodeURIComponent(msg)}`, existingWithoutToken: false });
 }
 
-function buildWhatsAppMessage(order, c, ship) {
+function buildWhatsAppMessage(order, c, ship, cash = 0) {
   const where = ship.unit ? `Retirada na loja – ${ship.unit}` : "Retirada na loja";
   // O link da página do produto vem em seguida: o WhatsApp mostra a foto do produto na pré-visualização.
   const lines = order.items.flatMap((i) => [
@@ -259,7 +259,8 @@ function buildWhatsAppMessage(order, c, ship) {
     ship.consult
       ? `Frete (${ship.name}): consultar valor – valor e prazo conforme a localidade`
       : `Frete (${ship.name} – ${daysText(ship).toLowerCase()}): ${order.shipping === 0 ? "Grátis" : money(order.shipping)}`,
-    ship.consult ? `*Total: ${money(order.total)} + frete a combinar*` : `*Total: ${money(order.total)}*`, "",
+    ship.consult ? `*Total: ${money(order.total)} + frete a combinar*` : `*Total: ${money(order.total)}*`,
+    ...(cash ? [`À vista no Pix ou dinheiro: ${money(cash + order.shipping)}${ship.consult ? " + frete a combinar" : ""}`] : []), "",
     `Cliente: ${c.nome} – ${c.whatsapp}`,
     `Entrega: ${entrega}`, "",
     `Pedido feito pelo site: www.joaoealicekids.com.br`,

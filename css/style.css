@@ -58,7 +58,8 @@ h2{margin:0;font-size:24px;font-weight:600}
 .sizes{display:flex;gap:6px;flex-wrap:wrap}
 .sz{border:2px solid var(--line);background:none;border-radius:8px;padding:3px 10px;font-weight:600;font-size:13px}
 .sz[aria-pressed="true"]{background:var(--pink-d);border-color:var(--pink-d);color:#fff}
-.pr{margin-top:auto;display:flex;align-items:baseline;gap:8px}
+.prices{margin-top:auto}
+.pr{display:flex;align-items:baseline;gap:8px}
 .pr b{font-size:22px;font-weight:600;color:var(--pink-d)}
 .pr s{color:var(--muted);font-size:13px}
 .btn{border:0;border-radius:99px;background:var(--pink-d);color:#fff;font-weight:600;height:44px;padding:0 20px}
@@ -329,3 +330,17 @@ dialog#guideDlg{width:min(96vw,560px)}
 .fmap{width:100%;aspect-ratio:4/3;border:0;border-radius:14px;margin-top:10px;background:#eef}
 .fc p.fbtns{display:flex;flex-wrap:wrap;gap:8px}
 footer a.fl.fl2{background:#fff;color:var(--pink-d);border:1px solid var(--pink-d)}
+
+
+/* Preço à vista, parcelas e peças do quarto */
+.inst{display:block;color:var(--muted);font-size:13px}
+.cash{font-size:13px;color:#0f6b38}.cash b{font-size:16px;font-weight:600}
+.cashrow{color:#0f6b38;font-weight:600}
+.pieces{display:grid;gap:10px}.pieces h4{margin:4px 0 0;font-size:17px}
+.pc{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:8px 12px 8px 8px}
+label.pc{cursor:pointer}.pc:has(input:checked){border-color:var(--pink-d);background:var(--pink-s)}
+.pc img{width:84px;height:84px;object-fit:contain;border-radius:8px;background:#fff;display:block}
+.pc input{width:24px;height:24px;accent-color:var(--pink-d)}
+.pcinfo{display:block;min-width:0}.pcinfo>b{display:block;font-size:14px;line-height:1.3;margin-bottom:2px}
+.pc .btn{width:auto;padding-left:14px;padding-right:14px;font-size:14px}
+.pcsum{margin:0;font-weight:600;font-size:14px}

@@ -1,6 +1,6 @@
 // Carrinho: guarda só { id, size, color, qty } no navegador; nome/preço vêm sempre do catálogo.
 import { STORAGE_KEYS } from "./config.js";
-import { storage } from "./utils.js";
+import { storage, cashOf } from "./utils.js";
 
 const MAX_QTY = 20;
 let items = (storage.get(STORAGE_KEYS.cart, []) || []).map((i) => ({ ...i, color: i.color || "" }));
@@ -41,6 +41,11 @@ export const cart = {
   },
   count() { return items.reduce((s, i) => s + i.qty, 0); },
   subtotal() { return this.lines().reduce((s, l) => s + Number(l.product.price) * l.qty, 0); },
+  /** Total à vista (Pix ou dinheiro); 0 quando nenhum item tem preço à vista. */
+  cashSubtotal() {
+    const ls = this.lines();
+    return ls.some((l) => cashOf(l.product)) ? ls.reduce((s, l) => s + (cashOf(l.product) || Number(l.product.price)) * l.qty, 0) : 0;
+  },
   /** Itens agrupados por produto, no formato que o cálculo de frete espera. */
   quoteItems() {
     const m = new Map();
