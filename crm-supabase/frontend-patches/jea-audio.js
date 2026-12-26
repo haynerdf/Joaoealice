@@ -807,4 +807,36 @@ async function cropper(file, done) {
   requestAnimationFrame(() => layout(true));
 }
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper };
+/* ------------------------------------------------------------------ abrir a conversa da notificação */
+function openConversation(id) {
+  if (!id) return;
+  const t0 = Date.now();
+  let refreshed = false;
+  const tryOpen = () => {
+    // volta para a aba Atendimento se estiver no Kanban/Métricas/Conexões
+    const tab = [...document.querySelectorAll('button, a')].find((b) => (b.textContent || '').trim() === 'Atendimento');
+    if (tab && !/text-pink|border-pink/.test(tab.className)) tab.click();
+    if (window.jeaSelectConv && window.jeaHasConv && window.jeaHasConv(id)) {
+      window.jeaSelectConv(id);
+      return;
+    }
+    // conversa nova ainda não carregada: atualiza e tenta de novo (até 15 s)
+    if (!refreshed && window.jeaRefresh) { refreshed = true; try { window.jeaRefresh(); } catch { /* */ } }
+    if (Date.now() - t0 < 15000) setTimeout(tryOpen, 600);
+  };
+  tryOpen();
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'jea-open-conversation') openConversation(e.data.id);
+  });
+}
+(function fromUrl() {
+  const id = new URLSearchParams(location.search).get('conversa');
+  if (!id) return;
+  history.replaceState(null, '', location.pathname); // não reabrir ao atualizar
+  const wait = () => (window.jeaSelectConv ? openConversation(id) : setTimeout(wait, 400));
+  wait();
+})();
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation };

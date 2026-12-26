@@ -20,12 +20,17 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope);
+  const conv = url.searchParams.get('conversa');
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const w of wins) {
-      if (w.url.startsWith(self.registration.scope)) { await w.focus(); return; }
+    const w = wins.find((x) => x.url.startsWith(self.registration.scope));
+    if (w) {
+      // app já aberto: traz para frente e pede para abrir a conversa
+      try { await w.focus(); } catch (err) { /* */ }
+      if (conv) w.postMessage({ type: 'jea-open-conversation', id: conv });
+      return;
     }
-    await self.clients.openWindow(url);
+    await self.clients.openWindow(url.href); // app fechado: abre já na conversa (?conversa=ID)
   })());
 });
