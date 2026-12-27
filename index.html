@@ -37,6 +37,7 @@
 <link rel="preconnect" href="https://wyfkfqeyrddxuzdftqsu.supabase.co" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/loja.css">
 <link rel="modulepreload" href="js/app.js">
 
 <script type="application/ld+json">
@@ -53,29 +54,39 @@
 <div id="notice" hidden></div>
 
 <header>
-  <div class="hd wrap">
-    <picture><source type="image/webp" srcset="assets/logo-116.webp"><img class="logo" alt="João e Alice Kids" src="assets/logo.png" width="72" height="58"></picture>
-    <nav class="nvd" id="nvd" aria-label="Categorias"></nav>
-    <input class="search" id="q" list="qlist" type="search" placeholder="Procurar produtos..." aria-label="Procurar produtos">
-    <button class="hbtn" id="meBtn" hidden>Meus dados</button>
-    <button class="hbtn" id="cartBtn" aria-label="Abrir carrinho"><span id="cartBtnIc"></span><span id="tot">R$ 0,00</span><b id="cnt">0</b></button>
-    <button class="hbtn menubtn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false">☰</button>
+  <div class="top wide">
+    <a class="lg" id="logoBtn" href="./" aria-label="Início"><picture><source type="image/webp" srcset="assets/logo-116.webp"><img alt="João e Alice Kids" src="assets/logo.png" width="72" height="58"></picture></a>
+    <input class="search" id="q" list="qlist" type="search" placeholder="Procurar" aria-label="Procurar produtos">
+    <button class="hbtn" id="meBtn" aria-label="Meus dados" hidden><span id="meBtnIc"></span><span class="tx">Meus dados</span></button>
+    <button class="hbtn" id="cartBtn" aria-label="Abrir pedido"><span id="cartBtnIc"></span><span id="tot">R$ 0,00</span><span class="tx">Pedido</span><b id="cnt">0</b></button>
+    <nav id="nvd" aria-label="Departamentos"></nav>
   </div>
-  <nav class="mnav" id="mnav" hidden aria-label="Categorias"></nav>
 </header>
 <datalist id="qlist"></datalist>
-<div class="banner"><picture><source type="image/webp" srcset="assets/banner-800.webp 800w, assets/banner-1600.webp 1600w" sizes="100vw"><img src="assets/banner-1200.jpg" width="1600" height="900" alt="João e Alice Kids – moda e enxoval infantil" fetchpriority="high" decoding="async"></picture></div>
 
-<!-- Texto inicial já no HTML (bom para buscadores e para abrir sem "pulo"); o app troca pelos textos do banco. -->
-<section class="hero"><div class="wrap"><h1 id="hTitle">A Maior e Melhor Loja de Enxoval de Bebê, Roupa Infantil e Móveis do Tocantins</h1><p id="hText">Conjuntos, vestidos, bermudas e calças para os pequenos. Escolha o tamanho e faça o pedido pelo WhatsApp.</p></div></section>
+<main>
+<div id="home">
+  <!-- Texto inicial já no HTML (bom para buscadores e para abrir sem "pulo"); o app troca pelos textos do banco. -->
+  <div id="hero"><div class="ht"><h1 id="hTitle">A maior e melhor loja de enxoval de bebê, roupa infantil e móveis do Tocantins</h1><p id="hText">Peça pelo site e combine a entrega ou a retirada pelo WhatsApp.</p><div class="acts"><a class="btn" href="#todos" id="seeAll">Ver produtos</a><button type="button" class="btn lt" data-talk>Falar com a loja</button></div></div><picture><source type="image/webp" srcset="assets/banner-800.webp 800w, assets/banner-1600.webp 1600w" sizes="(min-width:900px) 55vw, 100vw"><img src="assets/banner-1200.jpg" width="1600" height="900" alt="Menina com coroa e saia de tule ao lado da marca João e Alice Kids" fetchpriority="high" decoding="async"></picture></div>
 
-<section class="wrap hot" id="hot" hidden aria-labelledby="hotTitle"><h2 id="hotTitle">Mais desejados</h2><div class="hscroll" id="hotGrid"></div></section>
-<div class="wrap">
-  <div class="bar"><h2 id="ttl">Todos os produtos</h2><span class="count" id="num"></span><button type="button" class="favfilter" id="favFilter" aria-pressed="false"></button></div>
-  <main class="grid" id="grid" aria-live="polite">
-    <noscript><div class="empty">Para ver os produtos, ative o JavaScript do navegador ou chame a gente no WhatsApp: (63) 99934-1818.</div></noscript>
-  </main>
+  <section class="cats"><div class="wide"><div id="cats"></div></div></section>
+
+  <section id="hot" hidden aria-labelledby="hotTitle"><div class="wide"><div class="sh"><h2 id="hotTitle">Mais desejados</h2></div><div class="rail" id="hotGrid" tabindex="0" aria-label="Mais desejados"></div></div></section>
+
+  <section id="rooms" hidden aria-labelledby="roomTitle"><div class="wide"><div class="sh"><h2 id="roomTitle">Monte o quarto do bebê peça por peça</h2></div>
+    <div class="rg"><div id="roomPhoto"></div><div><div class="chips" id="roomModels" role="group" aria-label="Modelo"></div><div class="chips" id="roomColors" role="group" aria-label="Cor"></div><ul id="roomPieces"></ul><button type="button" class="btn" id="roomGo">Escolher peças</button><p class="note">Móveis são só para retirada na loja. Objetos de decoração não inclusos.</p></div></div></div></section>
+
+  <section id="saidas" hidden aria-labelledby="saiTitle"><div class="wide"><div class="sh"><h2 id="saiTitle">Saída de maternidade</h2><div class="chips" id="saiGen" role="group" aria-label="Mostrar"></div></div><div class="rail" id="saiGrid" tabindex="0" aria-label="Saídas de maternidade"></div></div></section>
 </div>
+
+<section id="todos"><div class="wide">
+  <div class="sh"><h2 id="ttl">Todos os produtos</h2><span class="count" id="num"></span><button type="button" class="favfilter" id="favFilter" aria-pressed="false"></button></div>
+  <div class="grid" id="grid" aria-live="polite">
+    <noscript><div class="empty">Para ver os produtos, ative o JavaScript do navegador ou chame a gente no WhatsApp: (63) 99934-1818.</div></noscript>
+  </div>
+  <button type="button" class="btn lt" id="more" hidden>Ver mais produtos</button>
+</div></section>
+</main>
 
 <footer>
   <div class="wrap">
@@ -84,6 +95,7 @@
     <p class="fcopy" id="fcopy"></p>
   </div>
 </footer>
+<button type="button" class="btn wa" id="zap" data-talk aria-label="Chamar no WhatsApp"><span id="zapIc"></span><span class="tx">WhatsApp</span></button>
 
 <!-- Produto + cálculo de frete -->
 <dialog id="prodDlg" aria-label="Produto"></dialog>
@@ -164,7 +176,7 @@
 <dialog id="consultDlg" aria-label="Consultar preço">
   <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
   <h3>Com quem você quer falar?</h3>
-  <p class="hint">Escolha o vendedor que vai te passar o preço de <b id="consultName"></b>.</p>
+  <p class="hint" id="consultHint"></p>
   <div id="consultList" class="sellerlist"></div>
 </dialog>
 
