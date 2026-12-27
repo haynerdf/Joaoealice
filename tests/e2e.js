@@ -49,13 +49,13 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   t('vitrine carrega 3 produtos', (await pg.locator('#grid .p').count())===3);
   t('título e rodapé vindos do banco', (await pg.textContent('#hTitle')).includes('Maior e Melhor') && (await pg.textContent('#foot')).includes('(63) 99934-1818'));
   await pg.screenshot({path:'/tmp/jea-shot-s1_vitrine.png'});
-  t('foto em WebP responsivo (<picture>)', (await pg.locator('#grid .p picture source[type="image/webp"]').count())>=1 && (await pg.getAttribute('#grid .p img','fetchpriority'))==='high');
+  t('foto em WebP responsivo (<picture>)', (await pg.locator('#grid .p picture source[type="image/webp"]').count())>=1 && (await pg.getAttribute('#hero img','fetchpriority'))==='high');
   t('nome do produto é título h3', (await pg.locator('#grid .p h3.nm').count())===3);
   const consult=pg.locator('#grid .p [data-consult]'); t('preço 0 vira "Sob consulta" com botão que escolhe vendedor', (await consult.count())===1 && (await pg.textContent('.consult'))==='Sob consulta');
   t('vitrine salva em cache local', !!(await pg.evaluate(()=>localStorage.getItem('jea.catalog.v1'))));
   const dl=await ctx.newPage(); await dl.goto('http://localhost:8765/#/produto/p1'); await dl.waitForSelector('#prodDlg[open]');
-  t('link direto abre o produto, com título e dados estruturados', (await dl.title()).startsWith('VESTIDO BLOGUEIRA') && (await dl.locator('#ld-product').count())===1 && JSON.parse(await dl.textContent('#ld-product')).offers.price==='99.99');
-  await dl.click('#pdClose'); await dl.waitForFunction(()=>!document.querySelector('#prodDlg').open && !location.hash); t('ao fechar, volta título e URL', !(await dl.title()).startsWith('VESTIDO') && !dl.url().includes('#/produto'));
+  t('link direto abre o produto, com título e dados estruturados', (await dl.title()).startsWith('Vestido blogueira') && (await dl.locator('#ld-product').count())===1 && JSON.parse(await dl.textContent('#ld-product')).offers.price==='99.99');
+  await dl.click('#pdClose'); await dl.waitForFunction(()=>!document.querySelector('#prodDlg').open && !location.hash); t('ao fechar, volta título e URL', !(await dl.title()).startsWith('Vestido') && !dl.url().includes('#/produto'));
   await dl.close();
 
 
@@ -159,14 +159,14 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
 
   // P1/P2: selos, filtros, tamanho esgotado, "Mais desejados", compartilhar
   const fx=await ctx.newPage(); await fx.goto('http://localhost:8765/'); await fx.waitForSelector('#grid .p');
-  t('selo "Novidade" e "Apenas retirada" nos cards', (await fx.textContent('#grid .p:nth-child(1) .tags')).includes('Novidade') && (await fx.textContent('#grid .p:nth-child(3) .tags')).includes('Apenas retirada'));
+  t('card: um selo por vez e aviso de retirada', (await fx.locator('#grid .p', { hasText: 'Berço luna' }).locator('.ctag').textContent())==='-38%' && (await fx.locator('#grid .p', { hasText: 'Berço luna' }).textContent()).includes('Retirada na loja'));
   t('"Mais desejados" mostra os destaques', !(await fx.locator('#hot').isHidden()) && (await fx.locator('#hotGrid .p').count())===2);
   t('filtros de idade/tamanho foram removidos', (await fx.locator('#filters, [data-g], [data-s]').count())===0);
   await fx.click('#grid .p [data-open="p1"].btn'); await fx.waitForSelector('#prodDlg[open]');
   t('tamanho esgotado fica riscado e desabilitado', (await fx.locator('#prodDlg .sz.out').count())===1 && await fx.locator('#prodDlg .sz.out').isDisabled());
-  await fx.click('#pdClose');
   await fx.evaluate(()=>{ window.__shared=null; navigator.share=(d)=>{window.__shared=d;return Promise.resolve();}; });
-  await fx.click('#grid .p [data-share="p1"]'); t('compartilhar usa o menu do celular com link do produto', (await fx.evaluate(()=>window.__shared))?.url.endsWith('/p/p1.html'));
+  await fx.click('#prodDlg [data-share="p1"]'); t('compartilhar usa o menu do celular com link do produto', (await fx.evaluate(()=>window.__shared))?.url.endsWith('/p/p1.html'));
+  await fx.click('#pdClose');
   // Móvel: só retirada, na unidade da 104 Norte
   await fx.click('#grid .p [data-open="p3"].btn'); await fx.waitForSelector('#prodDlg[open]');
   t('móvel: avisa "Apenas retirada" e não pede CEP', (await fx.textContent('#prodDlg')).includes('Apenas retirada na loja') && (await fx.locator('#pdCep').count())===0);
@@ -208,8 +208,14 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await xp.locator('footer').scrollIntoViewIfNeeded(); await xp.locator('#foot').screenshot({path:'/tmp/jea-shot-s8_foot.png'});
   t('rodapé: WhatsApps em "Fale com a gente" e Instagram + YouTube em "Redes sociais"', (await xp.locator('#foot .fc:nth-child(3) a[href^="https://wa.me/"]').count())===2 && (await xp.locator('#foot .fc:nth-child(3) a[href*="instagram"]').count())===0 && (await xp.textContent('#foot .fc:nth-child(4) h3')).includes('Redes sociais') && (await xp.locator('#foot .fc:nth-child(4) a[href*="instagram.com"]').count())===1 && (await xp.getAttribute('#foot .fc:nth-child(4) a[href*="youtube.com"]','href')).startsWith('https://www.youtube.com/@'));
   t('rodapé: foto da loja no cartão de endereço (WebP + link p/ mapa)', (await xp.locator('#foot .fc:first-child .storeph picture source[type="image/webp"]').count())===1 && (await xp.getAttribute('#foot .storeph img','alt')).includes('Foto da loja') && (await xp.getAttribute('#foot .storeph','href')).startsWith('https://'));
+  await xp.evaluate(()=>scrollTo(0,0));
+  t('departamentos: nomes juntam as categorias', (await xp.locator('#nvd .nv').allTextContents()).join('|')==='Início|Quartos e móveis|Roupas');
+  await xp.click('#nvd [data-c="roupas"]'); t('departamento mostra só os produtos dele', (await xp.locator('#grid .p').count())===1 && (await xp.textContent('#ttl'))==='Roupas' && await xp.isHidden('#home'));
+  await xp.fill('#q','luna berco'); t('busca sem acento, em qualquer ordem e na loja toda', (await xp.locator('#grid .p').count())===1 && (await xp.textContent('#ttl'))==='Resultado da busca');
+  await xp.click('#logoBtn'); t('logo volta ao início', await xp.isVisible('#home') && (await xp.inputValue('#q'))==='');
+  await xp.click('#hero [data-talk]'); await xp.waitForSelector('#consultDlg[open]'); t('falar com a loja: escolhe entre os 2 WhatsApps', (await xp.locator('#consultList a').first().getAttribute('href'))==='https://wa.me/5563999341818'); await xp.click('#consultDlg [data-close]');
   const pv=await ctx.newPage(); await pv.goto('http://localhost:8765/privacidade.html'); await pv.click('a.xpage'); await pv.waitForSelector('#grid .p');
   t('X da política de privacidade volta à loja', !pv.url().includes('privacidade'));
-  console.log(R.join('\n')); console.log('\nERROS DE CONSOLE:', errors.length?errors.join('\n'):'nenhum');
+  console.log(R.join('\n')); if(R.some(x=>x.startsWith('FAIL'))) process.exitCode=1; console.log('\nERROS DE CONSOLE:', errors.length?errors.join('\n'):'nenhum');
   await b.close(); srv.close();
 })().catch(e=>{console.error('FALHA NO SCRIPT',e); process.exit(1);});

@@ -1,0 +1,50 @@
+// Departamentos da vitrine: juntam as categorias do banco do jeito que o cliente procura.
+// Categoria nova criada no painel vira um departamento sozinha.
+const plain = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Os nomes ficam em maiúsculas no banco (iguais ao sistema da loja); na tela aparecem como frase.
+const OWN = Object.fromEntries("Theo Flip Boom Lotus Elfe Noah Ollie Classic Buba Reller Luna Valentina Ana Laura Eloá Paraíso Natal RN Alice João".split(" ").map((w) => [w.toLowerCase(), w]));
+Object.assign(OWN, { macacao: "macacão", saida: "saída", moveis: "móveis", berco: "berço", comoda: "cômoda" });
+export function niceName(name) {
+  const s = String(name ?? "");
+  if (s !== s.toUpperCase()) return s; // já foi escrito em maiúsculas e minúsculas
+  const t = s.toLowerCase().replace(/\p{L}+/gu, (w) => OWN[w] || w);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Busca sem acento e com palavras em qualquer ordem ("berco", "saida rosa"). */
+export function matches(p, query) {
+  const text = plain(`${p.name} ${p.ref || ""} ${p.desc || ""}`);
+  return plain(query).split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}
+
+const DEPTS = [
+  { key: "saidas", name: "Saídas de maternidade", photo: "saida-princesa-coral", test: (n) => n.startsWith("saida") },
+  { key: "bolsas", name: "Bolsas maternidade", photo: "bolsa-safari-marrom", cats: ["bolsa maternidade", "kit bolsa"] },
+  { key: "moveis", name: "Quartos e móveis", photo: "berco-ollie-branco", cats: ["moveis"] },
+  { key: "ninhos", name: "Ninhos", photo: "ninho-rosa-bebe", cats: ["ninhos"] },
+  { key: "poltronas", name: "Poltronas", photo: "poltrona-rosa", cats: ["poltronas"] },
+  { key: "bicicletas", name: "Bicicletas", photo: "bicicleta-buba-4-rodas-azul", cats: ["bicicletas"] },
+  { key: "roupas", name: "Roupas", photo: "xmxg45oi1", cats: ["vestido", "conjunto"], test: (n) => /^(body|macacao)/.test(n) },
+];
+
+/** Departamento de um produto: pelo nome (saída, macacão) ou pela categoria principal. */
+export function deptOf(p, cats) {
+  const cat = cats.find((c) => c.id === p.cat), top = cats.find((c) => c.id === cat?.parent) || cat;
+  const name = plain(p.name), cn = plain(top?.name);
+  const d = DEPTS.find((x) => x.test?.(name)) || DEPTS.find((x) => x.cats?.includes(cn));
+  if (d) return d;
+  return top ? { key: `c-${top.id}`, name: niceName(top.name) } : { key: "outros", name: "Outros" };
+}
+
+/** Departamentos com produto, na ordem da loja: [{ key, name, photo, items }]. */
+export function buildDepts(products, cats) {
+  const map = new Map();
+  for (const p of products) {
+    const d = deptOf(p, cats);
+    if (!map.has(d.key)) map.set(d.key, { ...d, items: [] });
+    map.get(d.key).items.push(p);
+  }
+  const pos = (d) => { const i = DEPTS.findIndex((x) => x.key === d.key); return i < 0 ? DEPTS.length : i; };
+  return [...map.values()].sort((a, b) => pos(a) - pos(b));
+}

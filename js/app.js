@@ -6,17 +6,20 @@ import { cart } from "./cart.js";
 import { shipping, mountShippingResult, bindCepForm } from "./shipping.js";
 import { getSellers, fmtTel, avatar } from "./sellers.js";
 import { pickupUnits } from "./units.js";
-import { cartIcon, waIcon, igIcon, ytIcon } from "./icons.js";
+import { cartIcon, userIcon, waIcon, igIcon, ytIcon } from "./icons.js";
 import { initCheckout, openCheckout, hasSavedCustomer } from "./checkout.js";
 import { pictureHtml, hasImg } from "./media.js";
-import { mixProducts } from "./order.js";
+import { mixProducts, familyOf } from "./order.js";
+import { buildDepts, niceName, matches } from "./depts.js";
 import { showProduct, clearProduct, productFromHash } from "./seo.js";
 
 let settings = {};
 let cats = [];
 let products = [];
-let activeCat = null;
-let openMenu = null;
+let depts = [];
+let activeCat = null; // departamento aberto (null = início)
+const PAGE = 12;
+let show = PAGE;
 const pageTitle = () => `${settings.name || "João e Alice Kids"} | Enxoval de bebê, roupa infantil e móveis em Palmas-TO`;
 const consultUrl = (p, v = getSellers(settings)[0]) => `https://wa.me/${v?.whats ?? ""}?text=${encodeURIComponent(`Olá! Quero saber o preço de ${p.name}${p.ref ? ` (ref ${p.ref})` : ""}.`)}`;
 // Com 2 vendedores o botão abre a escolha de quem vai passar o preço; com 1 vai direto ao WhatsApp.
@@ -24,18 +27,20 @@ const consultBtn = (p, label) => getSellers(settings).length > 1
   ? `<button class="btn" type="button" data-consult="${esc(p.id)}">${label}</button>`
   : `<a class="btn" href="${esc(consultUrl(p))}" target="_blank" rel="noopener">${label}</a>`;
 function openConsult(id) {
-  const p = products.find((x) => x.id === id); if (!p) return;
-  const dlg = $("#consultDlg");
-  $("#consultName").textContent = p.name;
-  $("#consultList").innerHTML = getSellers(settings).map((v) => `<a class="seller" href="${esc(consultUrl(p, v))}" target="_blank" rel="noopener">${avatar(v, 52)}<span class="who"><b>${esc(v.name)}</b><small>${esc(fmtTel(v.whats))}</small></span><span class="go">${waIcon()}</span></a>`).join("");
-  dlg.showModal();
+  const p = products.find((x) => x.id === id); // sem produto = conversa geral com a loja
+  const url = (v) => (p ? consultUrl(p, v) : `https://wa.me/${v.whats}`);
+  const list = getSellers(settings);
+  if (!p && list.length === 1) { window.open(url(list[0]), "_blank", "noopener"); return; }
+  $("#consultHint").textContent = p ? `Escolha quem vai te passar o preço de ${niceName(p.name)}.` : "Escolha uma pessoa da equipe para conversar no WhatsApp.";
+  $("#consultList").innerHTML = list.map((v) => `<a class="seller" href="${esc(url(v))}" target="_blank" rel="noopener">${avatar(v, 52)}<span class="who"><b>${esc(v.name)}</b><small>${esc(fmtTel(v.whats))}</small></span><span class="go">${waIcon()}</span></a>`).join("");
+  $("#consultDlg").showModal();
 }
 const payHtml = (p) => (p.price > 0 ? `${p.installments > 1 ? `<small class="inst">em até ${p.installments}x de ${money(p.price / p.installments)} sem juros</small>` : ""}${cashOf(p) ? `<div class="cash"><b>${money(cashOf(p))}</b> à vista no Pix ou dinheiro</div>` : ""}` : "");
 /** Peças vendidas dentro de um conjunto (ex.: berço, cômoda e roupeiro de um quarto). */
 const piecesOf = (p) => products.filter((x) => x.setId === p.id && x.id !== p.id);
 const isPiece = (p) => !!p.setId && products.some((x) => x.id === p.setId);
 function priceHtml(p) {
-  const from = p.price > 0 ? [] : piecesOf(p).filter((x) => x.price > 0).map((x) => Number(x.price));
+  const from = p.price > 0 ? [] : piecesOf(p).filter((x) => x.price > 0 && !x.soldOut).map((x) => Number(x.price));
   if (from.length) return `<div class="prices"><small class="inst">Peças a partir de</small><div class="pr"><b>${money(Math.min(...from))}</b></div></div>`;
   return `<div class="prices"><div class="pr">${p.price > 0 ? `<b>${money(p.price)}</b>` : '<span class="consult">Sob consulta</span>'}${p.oldPrice > p.price ? `<s>${money(p.oldPrice)}</s>` : ""}</div>${payHtml(p)}</div>`;
 }
@@ -43,9 +48,9 @@ function priceHtml(p) {
 const needsPage = (x) => sizesOf(x).length > 0 || colorsOf(x).length > 1;
 const piecesHtml = (list) => `<section class="pieces" aria-labelledby="pcTitle"><h4 id="pcTitle">Escolha as peças</h4>${list.map((x) => {
   const buy = x.price > 0 && !x.soldOut && !needsPage(x);
-  const info = `${hasImg(x) ? pictureHtml(x, { sizes: "84px", w: 84, h: 105 }) : ""}<span class="pcinfo"><b>${esc(x.name)}</b>${x.soldOut ? '<span class="consult">Esgotado</span>' : priceHtml(x)}${stockLeft(x) ? `<span class="tag scarce">Restam ${stockLeft(x)}</span>` : ""}</span>`;
+  const info = `${hasImg(x) ? pictureHtml(x, { sizes: "84px", w: 84, h: 105 }) : ""}<span class="pcinfo"><b>${esc(niceName(x.name))}</b>${x.soldOut ? '<span class="consult">Esgotado</span>' : priceHtml(x)}${stockLeft(x) ? `<span class="tag scarce">Restam ${stockLeft(x)}</span>` : ""}</span>`;
   return buy
-    ? `<label class="pc">${info}<input type="checkbox" data-piece="${esc(x.id)}" aria-label="Escolher ${esc(x.name)}"></label>`
+    ? `<label class="pc">${info}<input type="checkbox" data-piece="${esc(x.id)}" aria-label="Escolher ${esc(niceName(x.name))}"></label>`
     : `<div class="pc">${info}${x.soldOut ? "" : x.price > 0 ? `<button type="button" class="btn sm" data-goto="${esc(x.id)}">Escolher</button>` : consultBtn(x, "Consultar")}</div>`;
 }).join("")}<p class="pcsum" id="pcSum" role="status" hidden></p><button type="button" class="btn" id="pcAdd" disabled>Escolha uma ou mais peças</button></section>`;
 /** Vídeo do produto: YouTube/Shorts (player), arquivo .mp4/.webm, ou link externo (Instagram/TikTok). Só https. */
@@ -123,22 +128,15 @@ const discountPct = (p) => (p.price > 0 && p.oldPrice > p.price ? Math.round((1 
 const stockLeft = (p) => (Number.isInteger(p.stock) && p.stock > 0 && p.stock <= 3 && !p.soldOut ? p.stock : 0);
 const badgesHtml = (p) => [discountPct(p) >= 5 && `<span class="tag off">-${discountPct(p)}%</span>`, stockLeft(p) && `<span class="tag scarce">Restam ${stockLeft(p)}</span>`, p.video && '<span class="tag vid">▶ Vídeo</span>', p.isNew && '<span class="tag nova">Novidade</span>', p.lastUnits && '<span class="tag last">Últimas peças</span>', isPickupOnly(p) && '<span class="tag pick">Apenas retirada</span>'].filter(Boolean).join("");
 function renderFilters() {
-  $("#qlist").innerHTML = [...new Set(products.map((p) => p.name))].slice(0, 80).map((n) => `<option value="${esc(n)}">`).join("");
+  $("#qlist").innerHTML = [...new Set(products.map((p) => niceName(p.name)))].slice(0, 80).map((n) => `<option value="${esc(n)}">`).join("");
 }
 function shareProduct(id) {
   const p = products.find((x) => x.id === id); if (!p) return;
   const url = `${SITE_URL}p/${encodeURIComponent(p.id)}.html`; // página com pré-visualização (Open Graph) que abre o produto
-  const text = `${p.name}${p.price > 0 ? ` – ${money(p.price)}` : ""} | João e Alice Kids`;
-  if (navigator.share) navigator.share({ title: p.name, text, url }).catch(() => {});
+  const text = `${niceName(p.name)}${p.price > 0 ? ` – ${money(p.price)}` : ""} | João e Alice Kids`;
+  if (navigator.share) navigator.share({ title: niceName(p.name), text, url }).catch(() => {});
   else window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, "_blank", "noopener");
 }
-const sortCats = () => [...cats].sort((a, b) => (a.order || 0) - (b.order || 0));
-/** Categoria sem produto não aparece no menu; volta sozinha quando ganhar o primeiro. */
-const catInUse = (c) => !products.length || products.some((p) => p.cat === c.id || byId(p.cat)?.parent === c.id);
-const topCats = () => sortCats().filter((c) => (!c.parent || !byId(c.parent)) && catInUse(c));
-const subsOf = (id) => sortCats().filter((c) => c.parent === id && catInUse(c));
-const inCat = (p) => !activeCat || p.cat === activeCat || byId(p.cat)?.parent === activeCat;
-
 // ---------- Topo, menu e rodapé ----------
 function renderTop() {
   const s = settings;
@@ -180,66 +178,121 @@ function storePhoto(url, map) {
 }
 
 function renderMenu() {
-  const at = byId(activeCat)?.parent || activeCat;
-  let d = `<div class="nvi"><button class="nv" data-c="" aria-current="${!activeCat}">Todos</button></div>`;
-  let m = '<button class="m1" data-c="">Todos os produtos</button>';
-  for (const t of topCats()) {
-    const subs = subsOf(t.id);
-    d += `<div class="nvi${openMenu === t.id ? " open" : ""}"><button class="nv" data-c="${esc(t.id)}" aria-current="${at === t.id}">${esc(t.name)}${subs.length ? " ▾" : ""}</button>` +
-      (subs.length ? `<div class="dd"><div class="wrap"><h4>${esc(t.name)}</h4><button data-c="${esc(t.id)}">Ver tudo em ${esc(t.name)}</button><div class="ddl">${subs.map((x) => `<button data-c="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div></div></div>` : "") + "</div>";
-    m += `<button class="m1" data-c="${esc(t.id)}">${esc(t.name)}</button>` + subs.map((x) => `<button class="m2" data-c="${esc(x.id)}">${esc(x.name)}</button>`).join("");
-  }
-  $("#nvd").innerHTML = d;
-  $("#mnav").innerHTML = m;
+  const item = (key, name, on) => `<button class="nv" data-c="${esc(key)}"${on ? ' aria-current="page"' : ""}>${esc(name)}</button>`;
+  $("#nvd").innerHTML = item("", "Início", !activeCat && !showFav && !query()) + depts.map((d) => item(d.key, d.name, d.key === activeCat && !query())).join("");
+  const on = $("#nvd [aria-current]"), nav = $("#nvd");
+  if (on) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
 }
 
-function selectCat(id) {
+function selectCat(key) {
   showFav = false;
-  activeCat = id || null;
-  openMenu = null;
-  $("#mnav").hidden = true;
-  $("#menuBtn").setAttribute("aria-expanded", "false");
-  $("#nvd").classList.add("shut");
+  activeCat = key || null;
+  show = PAGE;
+  $("#q").value = "";
   renderMenu();
   renderGrid();
-  $("#ttl").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (activeCat) $("#todos").scrollIntoView({ block: "start" }); else window.scrollTo(0, 0);
 }
 
 // ---------- Vitrine ----------
-const cardHtml = (p, i, { eager = false } = {}) => `<article class="p${p.pickupOnly ? "" : ""}">
-        ${favBtn(p.id)}${shareBtn(p.id)}
-        <button class="ph${i % 2 ? " b" : ""}" data-open="${esc(p.id)}" aria-label="Ver ${esc(p.name)}">
-          ${hasImg(p) ? pictureHtml(p, { sizes: "(min-width:980px) 25vw, (min-width:700px) 33vw, 50vw", priority: i === 0 && eager, eager: eager && i < 2 }) : `<span aria-hidden="true">${esc(p.emoji || "🧸")}</span>`}
-          ${p.featured ? '<span class="badge">Destaque</span>' : ""}${p.soldOut ? '<span class="sold">Esgotado</span>' : ""}
+const query = () => $("#q").value.trim();
+const cardTag = (p) => {
+  const off = discountPct(p), left = stockLeft(p);
+  const [cls, txt] = p.soldOut ? ["", "Esgotado"] : off >= 5 ? ["off", `-${off}%`] : left ? ["scarce", left === 1 ? "Resta 1" : `Restam ${left}`] : p.lastUnits ? ["last", "Últimas peças"] : [];
+  return txt ? `<span class="ctag ${cls}">${txt}</span>` : "";
+};
+const cardHtml = (p, i, { eager = false } = {}) => {
+  const name = esc(niceName(p.name)), sets = piecesOf(p).length > 0;
+  return `<article class="p${p.soldOut ? " out" : ""}">
+        ${favBtn(p.id)}
+        <button class="ph" data-open="${esc(p.id)}" aria-label="Ver ${name}">
+          ${hasImg(p) ? pictureHtml(p, { sizes: "(min-width:900px) 290px, (min-width:640px) 33vw, 50vw", priority: i === 0 && eager, eager: eager && i < 2 }) : `<span aria-hidden="true">${esc(p.emoji || "🧸")}</span>`}
+          ${cardTag(p)}
         </button>
         <div class="in">
-          <h3 class="nm"><button class="linkbtn" data-open="${esc(p.id)}">${esc(p.name)}</button></h3>
+          <h3 class="nm"><button class="linkbtn" data-open="${esc(p.id)}">${name}</button></h3>
           ${p.ref ? `<div class="rf">Ref: ${esc(p.ref)}</div>` : ""}
-          <div class="tags">${badgesHtml(p)}</div>
           ${ratingHtml(p)}
           ${priceHtml(p)}
-          ${p.price > 0 || p.soldOut || piecesOf(p).length
-            ? `<button class="btn" data-open="${esc(p.id)}"${p.soldOut ? " disabled" : ""}>${piecesOf(p).length && !p.soldOut ? "Escolher peças" : "Comprar"}</button>`
+          ${isPickupOnly(p) ? '<small class="pick">Retirada na loja</small>' : ""}
+          ${p.price > 0 || p.soldOut || sets
+            ? `<button class="btn" data-open="${esc(p.id)}"${p.soldOut ? " disabled" : ""}>${p.soldOut ? "Esgotado" : sets ? "Escolher peças" : "Comprar"}</button>`
             : `${consultBtn(p, "Consultar")}`}
         </div></article>`;
+};
+
+// ---------- Página inicial ----------
+let gen = "", room = "";
+const ROOM_ORDER = ["ollie", "boom", "elfe", "theo", "lotus", "flip"];
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+function renderHome() {
+  $("#cats").innerHTML = depts.map((d) => {
+    const inStock = d.items.filter((p) => hasImg(p) && !p.soldOut);
+    const pic = d.items.find((p) => p.id === d.photo && hasImg(p)) || inStock.find((p) => p.featured) || inStock[0] || d.items.find(hasImg);
+    const n = d.items.filter((p) => !isPiece(p)).length;
+    return `<button type="button" data-c="${esc(d.key)}"><span class="cph">${pic ? pictureHtml({ ...pic, name: "" }, { sizes: "(min-width:900px) 160px, 92px", eager: true, w: 160, h: 160 }) : ""}</span>${esc(d.name)}<small>${n} ${n === 1 ? "opção" : "opções"}</small></button>`;
+  }).join("");
+  // "Mais desejados": inclui peças de quarto marcadas como destaque
+  const hot = mixProducts(products.filter((p) => p.featured && !p.soldOut)).slice(0, 20);
+  $("#hot").hidden = hot.length < 2;
+  $("#hotGrid").innerHTML = hot.length < 2 ? "" : hot.map((p, i) => cardHtml(p, i)).join("");
+  renderRooms();
+  renderSaidas();
+}
+
+function renderRooms() {
+  const all = products.filter((p) => piecesOf(p).length > 0 && hasImg(p));
+  $("#rooms").hidden = !all.length;
+  if (!all.length) return;
+  const pos = (m) => (ROOM_ORDER.indexOf(m) + 1 || 99);
+  const models = [...new Set(all.map(familyOf))].sort((a, b) => pos(a) - pos(b));
+  const full = (list) => list.find((p) => piecesOf(p).every((x) => !x.soldOut)) || list[0];
+  const now = all.find((p) => p.id === room) || full(all.filter((p) => familyOf(p) === models[0]));
+  room = now.id;
+  const same = all.filter((p) => familyOf(p) === familyOf(now));
+  const chip = (id, txt, on) => `<button type="button" class="chip" data-room="${esc(id)}" aria-pressed="${on}">${esc(txt)}</button>`;
+  $("#roomModels").innerHTML = models.map((m) => chip(full(all.filter((p) => familyOf(p) === m)).id, cap(m), m === familyOf(now))).join("");
+  $("#roomColors").innerHTML = same.length > 1 ? same.map((p) => chip(p.id, colorsOf(p)[0]?.name || niceName(p.name), p === now)).join("") : "";
+  $("#roomPhoto").innerHTML = pictureHtml({ ...now, name: niceName(now.name) }, { sizes: "(min-width:900px) 660px, 94vw", w: 900, h: 621 });
+  $("#roomPieces").innerHTML = [...piecesOf(now)].sort((a, b) => a.name.localeCompare(b.name)).map((x) => {
+    const kind = niceName(x.name).split(" ").slice(0, /sapateira|gaveteira/i.test(x.name) ? 2 : 1).join(" ");
+    const cost = x.soldOut ? "Esgotado" : x.price > 0
+      ? `<b>${money(x.price)}</b>${x.installments > 1 ? `<small>até ${x.installments}x sem juros</small>` : ""}${cashOf(x) ? `<small class="cash">${money(cashOf(x))} à vista</small>` : ""}` : "Sob consulta";
+    return `<li><button type="button" data-open="${esc(x.id)}" aria-label="Ver ${esc(niceName(x.name))}">${hasImg(x) ? pictureHtml({ ...x, name: "" }, { sizes: "64px", w: 64, h: 72 }) : "<span></span>"}<b>${esc(kind)}</b><span class="pcp">${cost}</span></button></li>`;
+  }).join("");
+  $("#roomGo").dataset.open = now.id;
+}
+
+function renderSaidas() {
+  const items = mixProducts(depts.find((d) => d.key === "saidas")?.items || []);
+  $("#saidas").hidden = items.length < 4;
+  const has = (g) => items.some((p) => p.gender === g);
+  $("#saiGen").hidden = !(has("menina") && has("menino"));
+  $("#saiGen").innerHTML = [["", "Todas"], ["menina", "Menina"], ["menino", "Menino"]].map(([g, t]) => `<button type="button" class="chip" data-gen="${g}" aria-pressed="${g === gen}">${t}</button>`).join("");
+  $("#saiGrid").innerHTML = items.filter((p) => !gen || p.gender === gen).map((p, i) => cardHtml(p, i)).join("");
+}
 
 function renderGrid() {
-  const t = $("#q").value.trim().toLowerCase();
-  const found = products.filter((p) => (showFav ? favs.has(p.id) : inCat(p) && (t || !isPiece(p))) && (!t || `${p.name} ${p.ref} ${p.desc || ""}`.toLowerCase().includes(t)));
+  const t = query(), d = depts.find((x) => x.key === activeCat);
+  const from = !t && !showFav && d ? d.items : products; // a busca procura na loja toda, inclusive peças de quarto
+  const found = from.filter((p) => (showFav ? favs.has(p.id) : t || !isPiece(p)) && (!t || matches(p, t)));
   const list = t || showFav ? found : mixProducts(found); // busca e favoritos mantêm a ordem normal
-  const c = byId(activeCat);
-  $("#ttl").textContent = showFav ? "Meus favoritos" : c ? c.name : "Todos os produtos";
+  $("#home").hidden = !!t || showFav || !!d;
+  $("#ttl").textContent = showFav ? "Meus favoritos" : t ? "Resultado da busca" : d ? d.name : "Todos os produtos";
   renderFavCount();
-  renderFilters();
   $("#num").textContent = `${list.length} ${list.length === 1 ? "produto" : "produtos"}`;
-  // "Mais desejados": só na página inicial, sem busca nem filtros
-  const hot = mixProducts(products.filter((p) => p.featured && !p.soldOut)).slice(0, 20); // inclui peças de quarto marcadas como destaque
-  const showHot = hot.length >= 2 && !t && !activeCat && !showFav;
-  $("#hot").hidden = !showHot;
-  $("#hotGrid").innerHTML = showHot ? hot.map((p, i) => cardHtml(p, i)).join("") : "";
   $("#grid").innerHTML = list.length
-    ? list.map((p, i) => cardHtml(p, i, { eager: true })).join("")
-    : `<div class="empty">${showFav ? "Você ainda não favoritou nenhum produto. Toque no ♥ de um produto para guardá-lo aqui." : "Nenhum produto encontrado. Limpe a busca, os filtros ou escolha outra categoria."}</div>`;
+    ? list.slice(0, show).map((p, i) => cardHtml(p, i, { eager: !!d || !!t })).join("")
+    : `<div class="empty">${showFav ? "Você ainda não favoritou nenhum produto. Toque no ♥ de um produto para guardá-lo aqui." : "Nenhum produto encontrado. Tente outra palavra ou chame a loja no WhatsApp."}</div>`;
+  $("#more").hidden = list.length <= show;
+}
+
+/** Redesenha tudo que depende do catálogo. */
+function renderCatalog() {
+  depts = buildDepts(products, cats);
+  if (activeCat && !depts.some((d) => d.key === activeCat)) activeCat = null;
+  renderMenu(); renderHome(); renderFilters(); renderGrid();
 }
 
 // ---------- Página do produto + frete ----------
@@ -261,17 +314,17 @@ function openProduct(id) {
     <div class="pdgrid">
       <div class="pdimg">${hasImg(p) ? pictureHtml(p, { sizes: "(min-width:760px) 430px, 96vw", eager: true, w: 900, h: 1200 }) : `<span aria-hidden="true">${esc(p.emoji || "🧸")}</span>`}</div>
       <div class="pdinfo">
-        <div class="pdhead"><h3>${esc(p.name)}</h3><span class="pdact">${shareBtn(p.id, "inline")}${favBtn(p.id, "inline")}</span></div>
+        <div class="pdhead"><h3>${esc(niceName(p.name))}</h3><span class="pdact">${shareBtn(p.id, "inline")}${favBtn(p.id, "inline")}</span></div>
         <div class="tags">${badgesHtml(p)}</div>
         ${ratingHtml(p)}
         ${p.ref ? `<div class="rf">Ref: ${esc(p.ref)}</div>` : ""}
         ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ""}
         ${pieces.length && !(p.price > 0) ? "" : priceHtml(p)}
-        ${stockLeft(p) ? `<p class="scarcetxt">🔥 Restam só ${stockLeft(p)} unidade${stockLeft(p) > 1 ? "s" : ""}!</p>` : ""}
+        ${stockLeft(p) ? `<p class="scarcetxt">${stockLeft(p) > 1 ? `Restam só ${stockLeft(p)} unidades` : "Resta só 1 unidade"} na loja.</p>` : ""}
         ${videoHtml(p)}
         ${pieces.length ? piecesHtml(pieces) : ""}
         ${colors.length && !(pieces.length && !(p.price > 0)) ? `<div class="optlabel">Cor: <b id="colorName">${esc(selectedColor[p.id] || "escolha")}</b></div><div class="colors" role="group" aria-label="Cor">${colors.map((c) => `<button type="button" class="cl${c.hex ? "" : " txt"}" data-color="${esc(c.name)}" aria-pressed="${selectedColor[p.id] === c.name}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${c.hex ? `<i style="background:${esc(c.hex)}"></i>` : `<span>${esc(c.name)}</span>`}</button>`).join("")}</div>` : ""}
-        ${sizes.length ? `<div class="optlabel">Tamanho${hasGuide ? ' <button type="button" class="linkbtn guidebtn" data-guide>📏 Guia de medidas</button>' : ""}</div><div class="sizes" role="group" aria-label="Tamanho">${sizes.map((z) => out.has(z) ? `<button class="sz out" disabled aria-label="Tamanho ${esc(z)} esgotado" title="Esgotado">${esc(z)}</button>` : `<button class="sz" data-z="${esc(z)}" aria-pressed="${selectedSize[p.id] === z}">${esc(z)}</button>`).join("")}</div>` : ""}
+        ${sizes.length ? `<div class="optlabel">Tamanho${hasGuide ? ' <button type="button" class="linkbtn guidebtn" data-guide>Guia de medidas</button>' : ""}</div><div class="sizes" role="group" aria-label="Tamanho">${sizes.map((z) => out.has(z) ? `<button class="sz out" disabled aria-label="Tamanho ${esc(z)} esgotado" title="Esgotado">${esc(z)}</button>` : `<button class="sz" data-z="${esc(z)}" aria-pressed="${selectedSize[p.id] === z}">${esc(z)}</button>`).join("")}</div>` : ""}
         <p class="formerr" id="pdErr" role="alert" hidden></p>
         ${p.price > 0 || p.soldOut
           ? `<button class="btn" id="pdAdd"${p.soldOut ? " disabled" : ""}>${p.soldOut ? "Esgotado" : pieces.length ? "Adicionar o conjunto completo" : "Adicionar ao pedido"}</button>`
@@ -347,7 +400,7 @@ function openProduct(id) {
     else if (b.id === "pcAdd") {
       const ps = picked();
       const full = ps.find((x) => Number.isInteger(x.stock) && cart.lines().filter((l) => l.id === x.id).reduce((n, l) => n + l.qty, 0) + 1 > x.stock);
-      if (full) { $("#pdErr").textContent = `Só temos ${full.stock} unidade(s) de ${full.name}.`; $("#pdErr").hidden = false; return; }
+      if (full) { $("#pdErr").textContent = `Só temos ${full.stock} unidade(s) de ${niceName(full.name)}.`; $("#pdErr").hidden = false; return; }
       ps.forEach((x) => cart.add(x.id, "", colorsOf(x)[0]?.name || "", 1));
       dlg.close();
       openCart();
@@ -363,7 +416,7 @@ function openProduct(id) {
     }
   };
   dlg.addEventListener("close", () => { unsubProd?.(); unsubProd = null; clearProduct(pageTitle()); }, { once: true });
-  showProduct(p, settings.name);
+  showProduct({ ...p, name: niceName(p.name) }, settings.name);
   dlg.showModal();
 }
 
@@ -373,7 +426,7 @@ function renderCart() {
   $("#tot").textContent = money(cart.subtotal());
   const lines = cart.lines();
   $("#cartLines").innerHTML = lines.length
-    ? lines.map((l) => `<div class="line"><div><b>${esc(l.product.name)}</b>${l.size ? `<small> · tam. ${esc(l.size)}</small>` : ""}${l.color ? `<small> · cor ${esc(l.color)}</small>` : ""}<br><small>${money(l.product.price)}${cashOf(l.product) ? ` · à vista ${money(cashOf(l.product))}` : ""}</small></div>
+    ? lines.map((l) => `<div class="line">${hasImg(l.product) ? pictureHtml({ ...l.product, name: "" }, { sizes: "64px", w: 64, h: 80 }) : ""}<div class="lt"><b>${esc(niceName(l.product.name))}</b>${l.size ? `<small> · tam. ${esc(l.size)}</small>` : ""}${l.color ? `<small> · cor ${esc(l.color)}</small>` : ""}<br><small>${money(l.product.price)}${cashOf(l.product) ? ` · à vista ${money(cashOf(l.product))}` : ""}</small></div>
         <div class="qty"><button data-q="-1" data-id="${esc(l.id)}" data-size="${esc(l.size)}" data-color="${esc(l.color)}" aria-label="Menos uma unidade">−</button><span>${l.qty}</span><button data-q="1" data-id="${esc(l.id)}" data-size="${esc(l.size)}" data-color="${esc(l.color)}" aria-label="Mais uma unidade">+</button></div>
         <button class="lk" data-rm="${esc(l.id)}" data-size="${esc(l.size)}" data-color="${esc(l.color)}">Remover</button></div>`).join("")
     : '<p class="muted">Seu pedido está vazio. Escolha um produto e toque em Comprar.</p>';
@@ -424,33 +477,36 @@ async function init() {
   $("#goCheckout").onclick = () => { $("#cartDlg").close(); openCheckout(); };
   $("#meBtn").onclick = () => openCheckout({ editMode: true });
   $("#meBtn").hidden = !hasSavedCustomer();
-  $("#menuBtn").onclick = function () { const h = $("#mnav").hidden; $("#mnav").hidden = !h; this.setAttribute("aria-expanded", String(h)); };
-  $("#nvd").addEventListener("mouseleave", () => $("#nvd").classList.remove("shut"));
-  $("#q").addEventListener("input", renderGrid);
+  $("#meBtnIc").innerHTML = userIcon();
+  $("#zapIc").innerHTML = waIcon();
+  $("#q").addEventListener("input", () => { showFav = false; show = PAGE; renderMenu(); renderGrid(); if (query()) window.scrollTo(0, 0); });
+  $("#more").onclick = () => { show += PAGE; renderGrid(); };
+  $("#logoBtn").onclick = (e) => { e.preventDefault(); selectCat(""); };
+  // O rodapé já tem os contatos: o botão flutuante sai da frente dele.
+  if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => $("#zap").classList.toggle("away", e.isIntersecting)).observe($("footer"));
   $("#okClose").onclick = () => $("#okDlg").close();
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (!e.target.closest(".nvi") && openMenu) { openMenu = null; renderMenu(); }
     if (!b) return;
-    if (b.dataset.c !== undefined && b.closest("#nvd, #mnav")) {
-      const hasSubs = b.closest(".nvi") && !b.closest(".dd") && subsOf(b.dataset.c).length;
-      if (hasSubs && matchMedia("(hover: none)").matches && openMenu !== b.dataset.c) { openMenu = b.dataset.c; renderMenu(); return; }
-      selectCat(b.dataset.c);
-    } else if (b.dataset.open) openProduct(b.dataset.open);
+    if (b.dataset.c !== undefined) selectCat(b.dataset.c);
+    else if (b.dataset.room) { room = b.dataset.room; renderRooms(); }
+    else if (b.dataset.gen !== undefined) { gen = b.dataset.gen; renderSaidas(); $("#saiGrid").scrollLeft = 0; }
+    else if (b.dataset.talk !== undefined) openConsult("");
+    else if (b.dataset.open) openProduct(b.dataset.open);
     else if (b.dataset.q) { const l = cart.lines().find((x) => x.id === b.dataset.id && x.size === b.dataset.size && (x.color || "") === (b.dataset.color || "")); const pp = products.find((x) => x.id === b.dataset.id); const tot = cart.lines().filter((x) => x.id === b.dataset.id).reduce((n, x) => n + x.qty, 0); if (l && Number(b.dataset.q) > 0 && pp && Number.isInteger(pp.stock) && tot + 1 > pp.stock) flashMsg(`Só temos ${pp.stock} unidade(s) deste produto.`); else if (l) cart.setQty(l.id, l.size, l.color, l.qty + Number(b.dataset.q)); }
     else if (b.dataset.rm) cart.remove(b.dataset.rm, b.dataset.size, b.dataset.color || "");
     else if (b.dataset.fav) toggleFav(b.dataset.fav);
     else if (b.dataset.share) shareProduct(b.dataset.share);
-    else if (b.id === "favFilter") { showFav = !showFav; activeCat = showFav ? null : activeCat; renderMenu(); renderGrid(); if (showFav) $("#ttl").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    else if (b.id === "favFilter") { showFav = !showFav; activeCat = null; show = showFav ? 999 : PAGE; $("#q").value = ""; renderMenu(); renderGrid(); $("#todos").scrollIntoView({ block: "start" }); }
   });
 
   // 1) Mostra a última vitrine salva (abre na hora); 2) busca a versão atual e atualiza só se mudou.
   const cached = storage.get(STORAGE_KEYS.catalog);
   const hasCache = Array.isArray(cached?.products) && cached.products.length > 0;
   if (hasCache) { ({ settings, cats, products } = cached); cart.setCatalog(products); }
-  renderTop(); renderMenu(); renderCart();
-  if (hasCache) renderGrid(); else $("#grid").innerHTML = skeleton();
+  renderTop(); renderCart();
+  if (hasCache) renderCatalog(); else $("#grid").innerHTML = skeleton();
   openFromHash();
 
   try {
@@ -459,7 +515,7 @@ async function init() {
     [settings, cats, products] = fresh;
     storage.set(STORAGE_KEYS.catalog, { settings, cats, products });
     cart.setCatalog(products);
-    if (changed) { renderTop(); renderMenu(); renderGrid(); }
+    if (changed) { renderTop(); renderCatalog(); }
     renderCart();
     if (!$("#prodDlg").open) openFromHash();
   } catch (e) {
