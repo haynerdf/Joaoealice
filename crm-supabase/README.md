@@ -157,3 +157,11 @@ foto não estiver na central); se é texto/áudio, "↩️ Respondendo a: “…
   `updateConversation` do app (exposto como `window.jeaUpdateConv`), que salva no banco.
 - Botão 📷 no campo de mensagem: "Tirar foto" (câmera) ou "Escolher da galeria" → tela de recorte (Livre, 1:1, 4:5,
   9:16, 3:4, girar) → a foto cortada entra como anexo, igual ao clipe.
+
+## Histórico na tela: só de 22/12/2026 em diante (27/12)
+A API do Supabase devolve no máximo 1.000 linhas por pedido, mesmo com `limit(5000)`; por isso conversas com mensagens
+no banco apareciam vazias. No build (`atendimento/assets/index-jea*.js`):
+- `jeaTudo` busca contatos, conversas e mensagens em páginas de 1.000;
+- abrir uma conversa busca o histórico dela (`jeaMsgs`);
+- `jeaDesde` (22/12/2026 00:00 em Palmas) é a data de início: conversas e mensagens anteriores não aparecem na tela,
+  a pedido do dono. Nada é apagado do banco; para mudar, altere essa data.
