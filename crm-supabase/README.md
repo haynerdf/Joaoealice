@@ -191,6 +191,12 @@ notificação não atuam em grupo. Para tirar da central: `update whatsapp_group
 Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escondida da tela pela migração
 `014_oculta_copia_hd_em_grupo.sql`.
 
+## Grupo "Comprovante" (28/12/2026)
+Migração `015_grupo_comprovante.sql`, também só pelo número da **Natália**; todos os vendedores veem. Como traz dados de
+pagamento, `whatsapp_groups.catalog_photos = false` deixa as fotos do grupo fora do catálogo (entram em `product_photos`
+como `skipped`, sem ir para a análise por IA). Na tela, `jea-audio.js` (`podeStatus`) não mostra "Postar no status" em
+grupo com "comprovante" no nome, nem quando a consulta do nome falha.
+
 ## Central mais rápida (28/12/2026)
 - Migração `012_mensagens_leitura_rapida.sql`: a leitura de `messages` monta a lista de conversas visíveis uma vez por
   consulta (`private.conversas_visiveis`), em vez de conferir mensagem por mensagem. A regra é a mesma de
