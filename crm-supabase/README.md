@@ -187,3 +187,11 @@ só no da **Natália**: liberar nos outros repetiria cada foto. Todos os vendedo
 notificação não atuam em grupo. Para tirar da central: `update whatsapp_groups set enabled = false where name = 'Fotos produtos';`
 Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escondida da tela pela migração
 `014_oculta_copia_hd_em_grupo.sql`.
+
+## Central mais rápida (28/12/2026)
+- Migração `012_mensagens_leitura_rapida.sql`: a leitura de `messages` monta a lista de conversas visíveis uma vez por
+  consulta (`private.conversas_visiveis`), em vez de conferir mensagem por mensagem. A regra é a mesma de
+  `private.can_see_conversation` (011): **se mudar uma, mude a outra**.
+- No build (`N1` e `S1` em `assets/index-jea*.js`): fotos da conversa com `loading="lazy"` e altura reservada
+  (`.jea-foto`, em `index.html`), então só baixam as que aparecem na tela. Ao trocar de conversa a tela vai direto ao fim,
+  sem rolar por todas as fotos.
