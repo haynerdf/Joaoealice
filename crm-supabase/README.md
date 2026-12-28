@@ -212,3 +212,9 @@ Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escon
 - Foto ou PDF do cliente ganha o botão 🧾 → confirma → `send-message {action:'forward', messageId}` envia ao grupo
   "Comprovante" (`private.app_config.comprovantes_group_jid`) pelo mesmo número da conversa, com nome, telefone,
   número da loja, hora e quem encaminhou. Fica uma nota interna na conversa do cliente.
+
+## Limpeza de mídias e vídeos (28/12)
+- `media-retention` (pg_cron diário 06:17 UTC): mídias com mais de 60 dias saem do Storage; a mensagem fica
+  (sem texto próprio vira "🗑️ Mídia apagada (mais de 60 dias)"). Protege `avatars/` e arquivo ainda usado por
+  mensagem mais nova; apaga também arquivos órfãos e fotos antigas do catálogo. Teste: `{dry:true}` (migração 017).
+- Vídeo (.mp4/.mov…, gravado como `document`) agora toca na conversa (`<video>` no bundle).
