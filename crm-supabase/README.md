@@ -176,8 +176,7 @@ Migração `011_conversa_so_de_quem_assumiu.sql`. A regra vale no banco (RLS), n
   antes de enviar, `jeaPode` confere se outro vendedor não assumiu.
 A regra é por **login**: duas pessoas no mesmo login veem as mesmas conversas.
 
-## Legenda na foto da câmera (28/12/2026)
-O botão 📷 abre a tela de corte (`cropper`, em `frontend-patches/jea-audio.js`), que agora tem o campo de legenda.
-- "Usar foto" anexa a foto e põe a legenda na caixa de mensagem; ela segue como `caption` no envio que já existia.
-- O que já estava escrito na caixa aparece como legenda; "Cancelar" não mexe em nada.
-- No build: `camBtn(el, (foto, legenda) => ..., () => textoAtual)`.
+## Legenda sobre a foto da câmera (28/12/2026)
+O botão 📷 abre a tela de corte (`cropper`, em `frontend-patches/jea-audio.js`). "Aa Escrever legenda na foto" desenha o texto
+na própria imagem (`textLayout`/`paintText`): letra preta em fundo branco, linha a linha. Tocar edita, arrastar muda de lugar,
+A−/A+ muda o tamanho. Substituiu o campo de legenda embaixo da foto (PR 4), a pedido do dono.
