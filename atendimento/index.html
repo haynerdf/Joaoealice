@@ -99,6 +99,11 @@
                  box-sizing: content-box; border: 5px solid transparent; background-clip: padding-box; }
       .jea-msg:hover .jea-rep, .jea-rep:focus { opacity: 1; }
       @media (hover: none) { .jea-rep { opacity: .7; } }
+      /* Encaminhar comprovante (🧾), abaixo do botão de apagar */
+      .jea-fwd { top: 50%; transform: translateY(35%); opacity: 0; transition: opacity .15s; font-size: 13px; line-height: 14px;
+                 box-sizing: content-box; border: 5px solid transparent; background-clip: padding-box; }
+      .jea-msg:hover .jea-fwd, .jea-fwd:focus { opacity: 1; }
+      @media (hover: none) { .jea-fwd { opacity: .8; } }
       @media (hover: none) { .jea-del { opacity: .55; } }
       .jea-hora { margin-left: 8px; font-style: normal; }
       /* Áudio: gravar e ouvir */

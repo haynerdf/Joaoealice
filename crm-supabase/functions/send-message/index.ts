@@ -152,6 +152,43 @@ Deno.serve(async (req) => {
     return json({ ok: true, message: msg });
   }
 
+  // Encaminhar o comprovante (foto ou PDF) que o cliente mandou para o grupo "Comprovante"
+  if (action === 'forward') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const { data: m } = await userClient.from('messages')
+      .select('id, conversation_id, sender_type, content, media_url, media_type, created_at').eq('id', body.messageId).maybeSingle();
+    if (!m) return json({ ok: false, error: 'Mensagem sem permissão' }, 403);
+    if (!m.media_url || !['image', 'document'].includes(String(m.media_type))) return json({ ok: false, error: 'Só dá para encaminhar foto ou PDF' }, 400);
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key, short_name, name), contacts(name, phone, is_group)').eq('id', m.conversation_id).maybeSingle();
+    const inst = (conv as any)?.whatsapp_instances, ct = (conv as any)?.contacts;
+    if (!conv || !inst?.api_instance_key) return json({ ok: false, error: 'Conversa sem permissão' }, 403);
+    const { data: cfgRow } = await admin.rpc('get_app_config');
+    const groupJid = String(cfgRow?.comprovantes_group_jid ?? '');
+    if (!groupJid.endsWith('@g.us')) return json({ ok: false, error: 'Grupo de comprovantes não configurado' }, 400);
+    const { data: me } = await admin.from('profiles').select('full_name').eq('id', auth.user.id).maybeSingle();
+    const phone = String(ct?.phone ?? '').replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+    const when = new Date(m.created_at).toLocaleString('pt-BR', { timeZone: 'America/Araguaina', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const orig = String(m.content ?? '').trim();
+    const caption = `🧾 Comprovante — ${ct?.name ?? 'Cliente'}${phone ? ` · ${phone}` : ''}\n📱 ${inst.short_name ?? inst.name} · recebido ${when}` +
+      `${me?.full_name ? `\n👤 Encaminhado por ${me.full_name}` : ''}` +
+      (orig && m.media_type === 'image' && !/^(Foto|Figurinha)$/.test(orig) ? `\n💬 ${orig}` : '');
+    const fileName = m.media_type === 'document' ? (orig || 'comprovante.pdf') : undefined;
+    const r = await evo(`/message/sendMedia/${inst.api_instance_key}`, 'POST', {
+      number: groupJid, mediatype: m.media_type, media: m.media_url, caption, ...(fileName ? { fileName } : {}),
+    });
+    if (!r.ok) {
+      console.error('forward error', r.status, JSON.stringify(r.data).slice(0, 300));
+      return json({ ok: false, error: `Falha no WhatsApp (${r.status})` }, 502);
+    }
+    // Fica registrado na conversa do cliente (nota interna, o cliente não vê)
+    await admin.from('messages').insert({
+      conversation_id: m.conversation_id, sender_type: 'internal_note', agent_id: auth.user.id, delivery_status: 'sent',
+      content: `🧾 Comprovante encaminhado para o grupo "Comprovante"${me?.full_name ? ` por ${me.full_name}` : ''}.`,
+    });
+    return json({ ok: true });
+  }
+
   // Postar foto/vídeo no STATUS (stories) do WhatsApp de um ou mais números da loja
   if (action === 'status') {
     if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });

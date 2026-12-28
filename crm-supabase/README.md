@@ -207,3 +207,8 @@ Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escon
 - Desempenho/acesso (migração 016): políticas com `(select auth.uid())`, índices em product_photos, e cadastro
   ainda inativo não vê equipe, grupos nem endereço.
 - Robô: não pergunta idade para berço, roupeiro, guarda-roupa, cômoda e outros móveis de bebê.
+
+## Encaminhar comprovante (28/12)
+- Foto ou PDF do cliente ganha o botão 🧾 → confirma → `send-message {action:'forward', messageId}` envia ao grupo
+  "Comprovante" (`private.app_config.comprovantes_group_jid`) pelo mesmo número da conversa, com nome, telefone,
+  número da loja, hora e quem encaminhou. Fica uma nota interna na conversa do cliente.

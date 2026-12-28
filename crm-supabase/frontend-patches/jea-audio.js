@@ -973,4 +973,37 @@ if ('serviceWorker' in navigator) {
   wait();
 })();
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation };
+/* ------------------------------------------------------------------ encaminhar comprovante para o grupo */
+function forward(m, anchor) {
+  document.querySelectorAll('.jea-fwd-pop').forEach((x) => x.remove());
+  const pop = document.createElement('div');
+  pop.className = 'jea-fwd-pop';
+  const r = anchor.getBoundingClientRect();
+  const left = Math.max(8, Math.min(innerWidth - 248, r.left - 200));
+  pop.style.cssText = `position:fixed;z-index:9999;left:${left}px;top:${Math.min(innerHeight - 150, r.bottom + 6)}px;width:240px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px;font-size:13px;color:#0f172a`;
+  pop.innerHTML = `<div style="font-weight:700;margin-bottom:4px">🧾 Encaminhar comprovante</div>
+    <div style="color:#475569;margin-bottom:10px">Enviar ${m.media_type === 'document' ? 'este arquivo' : 'esta foto'} para o grupo <b>Comprovante</b>, com o nome e o telefone do cliente?</div>
+    <div style="display:flex;gap:8px"><button type="button" data-c style="flex:1;padding:8px;border-radius:8px;background:#f1f5f9">Cancelar</button>
+    <button type="button" data-ok style="flex:1.4;padding:8px;border-radius:8px;background:#059669;color:#fff;font-weight:600">Encaminhar</button></div>`;
+  document.body.appendChild(pop);
+  const close = () => { pop.remove(); document.removeEventListener('pointerdown', out, true); };
+  const out = (e) => { if (!pop.contains(e.target)) close(); };
+  setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+  pop.querySelector('[data-c]').onclick = close;
+  const ok = pop.querySelector('[data-ok]');
+  ok.onclick = async () => {
+    ok.disabled = true; ok.textContent = 'Enviando…';
+    try {
+      const res = await fetch(`${SB_URL}/functions/v1/send-message`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+        body: JSON.stringify({ action: 'forward', messageId: m.id }),
+      }).then((x) => x.json()).catch(() => ({ ok: false }));
+      close();
+      toast(res.ok ? '🧾 Comprovante encaminhado para o grupo Comprovante' : `Não foi possível encaminhar: ${res.error ?? 'tente de novo'}`, res.ok ? 3000 : 6000);
+      if (res.ok && window.jeaRefresh) setTimeout(() => { try { window.jeaRefresh(); } catch { /* */ } }, 800);
+    } catch (e) { close(); toast('Não foi possível encaminhar. Tente de novo.', 6000); }
+  };
+}
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation, forward };
