@@ -65,6 +65,25 @@ async function callFn(fn: string, payload: Record<string, unknown>) {
   } catch (e) { console.error(`${fn} call error`, String(e)); }
 }
 
+/** Atualiza conversations.typing_until quando o cliente está digitando / parou. */
+// deno-lint-ignore no-explicit-any
+async function presence(instanceId: string, data: any) {
+  const jid = String(data?.id ?? '');
+  if (!jid || jid.endsWith('@g.us') || jid.endsWith('@broadcast')) return { ok: true, skip: 'grupo' };
+  const p: any = data?.presences?.[jid] ?? Object.values(data?.presences ?? {})[0] ?? {};
+  const typing = p?.lastKnownPresence === 'composing' || p?.lastKnownPresence === 'recording';
+  const user = jid.split('@')[0].split(':')[0];
+  const col = jid.endsWith('@lid') ? 'wa_lid' : 'phone';
+  const { data: contacts } = await admin.from('contacts').select('id').eq(col, user).limit(3);
+  if (!contacts?.length) return { ok: true, skip: 'contato desconhecido' };
+  const until = typing ? new Date(Date.now() + 25_000).toISOString() : null;
+  let q = admin.from('conversations').update({ typing_until: until })
+    .eq('instance_id', instanceId).in('contact_id', contacts.map((c: any) => c.id));
+  q = typing ? q : q.not('typing_until', 'is', null); // só grava quando muda
+  await q;
+  return { ok: true, typing };
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === 'GET') return new Response('ok');
@@ -79,6 +98,13 @@ Deno.serve(async (req) => {
   if (!instance) return new Response('instance not found', { status: 404 });
   if (!token || token !== instance.webhook_token) return new Response('unauthorized', { status: 401 });
 
+  // "digitando…" do cliente (o WhatsApp só avisa nas conversas que a atendente abriu/escreveu)
+  const ev = String(body.event ?? '').toLowerCase().replace(/_/g, '.');
+  if (ev === 'presence.update') {
+    try { return Response.json(await presence(instance.id, body.data)); }
+    catch (e) { console.error('presence', String(e)); return Response.json({ ok: false }); }
+  }
+
   try {
     const result: any = await ingestEvolutionEvent(admin, instance.id, body, { fetchBase64: fetchBase64For(instanceKey), fetchRecord: fetchRecordFor(instanceKey) });
     // Robô de atendimento inicial: só para mensagem nova de cliente em número com o robô ligado
@@ -92,9 +118,12 @@ Deno.serve(async (req) => {
         // Áudio: transcreve primeiro; a função de transcrição chama o robô e a sugestão de fotos depois
         // @ts-ignore EdgeRuntime existe no Supabase
         EdgeRuntime.waitUntil(callFn('audio-transcribe', payload));
-      } else {
         // @ts-ignore EdgeRuntime existe no Supabase
-        if (instance.bot_enabled) EdgeRuntime.waitUntil(callFn('whatsapp-bot', payload));
+        EdgeRuntime.waitUntil(callFn('away-message', { ...payload, bot: false }));
+      } else {
+        // Robô (se ligado) e, depois dele, o aviso de fora do horário (vale para os 3 números)
+        // @ts-ignore EdgeRuntime existe no Supabase
+        EdgeRuntime.waitUntil(callFn('away-message', { ...payload, bot: instance.bot_enabled }));
         // Sugestão de foto para a atendente (nota interna; nunca envia ao cliente)
         // @ts-ignore EdgeRuntime existe no Supabase
         if (instance.suggest_enabled) EdgeRuntime.waitUntil(callFn('photo-catalog', { action: 'suggest', ...payload }));

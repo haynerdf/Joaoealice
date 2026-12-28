@@ -52,7 +52,7 @@ async function evo(path: string, method = 'GET', body?: unknown) {
   return { ok: r.ok, status: r.status, data };
 }
 
-const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'CONNECTION_UPDATE'];
+const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'CONNECTION_UPDATE', 'PRESENCE_UPDATE'];
 
 /** Destino do envio: telefone real ou, se o cliente só tem LID (número oculto), "<lid>@lid". */
 async function destination(conversationId: string | undefined, phone: string) {
@@ -150,6 +150,53 @@ Deno.serve(async (req) => {
       ? await admin.from('messages').update({ agent_id: auth.user.id, content }).eq('id', existing.id).select('*').single()
       : await admin.from('messages').insert(row).select('*').single();
     return json({ ok: true, message: msg });
+  }
+
+  // "digitando…": mostra para o cliente que a atendente está escrevendo (e passa a receber o
+  // "digitando" dele). presence: composing | paused
+  if (action === 'presence') {
+    if (!evolutionReady) return json({ ok: false });
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key), contacts(phone, is_group)').eq('id', body.conversationId).maybeSingle();
+    const name = (conv as any)?.whatsapp_instances?.api_instance_key;
+    if (!conv || !name || (conv as any).contacts?.is_group) return json({ ok: false });
+    const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
+    const presence = body.presence === 'paused' ? 'paused' : 'composing';
+    // @ts-ignore EdgeRuntime existe no Supabase (a Evolution segura a resposta pelo tempo do "delay")
+    EdgeRuntime.waitUntil(evo(`/chat/sendPresence/${name}`, 'POST', { number, presence, delay: presence === 'composing' ? 4000 : 500 })
+      .then((r) => { if (!r.ok) console.error('presence', r.status, JSON.stringify(r.data).slice(0, 200)); }));
+    return json({ ok: true });
+  }
+
+  // Enviar fotos públicas (ex.: produto do site) com legenda para a conversa de um cliente
+  if (action === 'send_urls') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const items: { url: string; caption?: string }[] = (Array.isArray(body.items) ? body.items : [])
+      .filter((x: any) => typeof x?.url === 'string' && /^https:\/\//.test(x.url)).slice(0, 10);
+    if (!items.length) return json({ ok: false, error: 'Nada para enviar' }, 400);
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key), contacts(phone, is_group)').eq('id', body.conversationId).maybeSingle();
+    const name = (conv as any)?.whatsapp_instances?.api_instance_key;
+    if (!conv || !name) return json({ ok: false, error: 'Conversa sem permissão' }, 403);
+    if ((conv as any).contacts?.is_group) return json({ ok: false, error: 'Só para conversa de cliente' }, 400);
+    const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
+    let sent = 0;
+    for (const it of items) {
+      const caption = String(it.caption ?? '').slice(0, 1000);
+      const r = await evo(`/message/sendMedia/${name}`, 'POST', { number, mediatype: 'image', media: it.url, caption });
+      if (!r.ok) { console.error('send_urls', r.status, JSON.stringify(r.data).slice(0, 200)); continue; }
+      const externalId = r.data?.key?.id ?? null;
+      const { data: existing } = externalId ? await admin.from('messages').select('id').eq('external_id', externalId).maybeSingle() : { data: null };
+      if (existing) await admin.from('messages').update({ agent_id: auth.user.id }).eq('id', existing.id);
+      else await admin.from('messages').insert({
+        conversation_id: conv.id, sender_type: 'agent', agent_id: auth.user.id, content: caption,
+        media_url: it.url, media_type: 'image', external_id: externalId, delivery_status: 'sent',
+      });
+      sent++;
+      if (items.length > 1) await new Promise((ok) => setTimeout(ok, 700));
+    }
+    await admin.from('conversations').update({ last_message_at: new Date().toISOString() }).eq('id', conv.id);
+    return json({ ok: sent > 0, sent });
   }
 
   // Encaminhar várias fotos/vídeos (ex.: do grupo "Fotos produtos") para a conversa de um cliente

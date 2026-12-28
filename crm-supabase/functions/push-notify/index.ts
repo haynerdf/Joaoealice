@@ -2,6 +2,7 @@
 // Ações (POST JSON):
 //   {action:'key'}                        → chave pública VAPID (cria o par na 1ª vez; a privada fica só no banco)
 //   {action:'notify', conversation_id, external_id}  (chamada interna, ver auth.ts) → avisa a equipe
+//   {action:'quick_reply', token}          (tocado na notificação) → envia a resposta rápida
 //   {action:'test'}                       (cabeçalho Authorization do usuário)  → notificação de teste para quem pediu
 // Quem recebe: atendentes ativos que enxergam aquele número (gerente, quem não tem número fixo, ou quem é do número).
 // Se a conversa tem atendente, avisa só ele e os gerentes.
@@ -37,14 +38,16 @@ async function vapid() {
   return keys;
 }
 
-async function sendTo(userIds: string[], payload: Record<string, unknown>) {
+type Payload = Record<string, unknown>;
+async function sendTo(userIds: string[], payload: Payload | ((userId: string) => Promise<Payload>)) {
   if (!userIds.length) return { sent: 0, removed: 0 };
   await vapid();
-  const { data: subs } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth').in('user_id', userIds);
+  const { data: subs } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth, user_id').in('user_id', userIds);
   let sent = 0, removed = 0;
   await Promise.all((subs ?? []).map(async (s) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
+      const p = typeof payload === 'function' ? await payload(s.user_id) : payload;
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(p), { TTL: 3600, urgency: 'high' });
       sent++;
       await admin.from('push_subscriptions').update({ last_ok_at: new Date().toISOString() }).eq('id', s.id);
     } catch (e: any) {
@@ -56,6 +59,8 @@ async function sendTo(userIds: string[], payload: Record<string, unknown>) {
   }));
   return { sent, removed };
 }
+
+export const QUICK_TEXT = 'Oi! 😊 Já vou te responder, só um instante! 💕';
 
 function preview(m: any) {
   const t = String(m?.content ?? '').replace(/^↩️ [^\n]*?:\s*/, '').trim();
@@ -98,6 +103,39 @@ Deno.serve(async (req) => {
       return json({ ok: true, ...r });
     }
 
+    // Resposta rápida tocada na notificação (o código vale uma vez, por 12 h)
+    if (action === 'quick_reply') {
+      const token = String(body.token ?? '');
+      if (token.length < 40) return json({ ok: false }, 400);
+      const now = new Date().toISOString();
+      const { data: used } = await admin.from('notif_reply_tokens').update({ used_at: now })
+        .eq('token', token).is('used_at', null).gt('expires_at', now).select('conversation_id, user_id');
+      const t = used?.[0];
+      if (!t) return json({ ok: false, error: 'Código vencido ou já usado' }, 403);
+      const { data: prof } = await admin.from('profiles').select('active').eq('id', t.user_id).maybeSingle();
+      if (!prof?.active) return json({ ok: false }, 403);
+      const { data: conv } = await admin.from('conversations')
+        .select('id, assigned_agent_id, queue_status, contacts(phone, wa_lid, is_group), whatsapp_instances(api_instance_key)').eq('id', t.conversation_id).maybeSingle();
+      const c = (conv as any)?.contacts, name = (conv as any)?.whatsapp_instances?.api_instance_key;
+      if (!conv || !name || c?.is_group) return json({ ok: false }, 400);
+      const { data: cfg } = await admin.rpc('get_app_config');
+      const number = c?.wa_lid && (!c.phone || c.phone === c.wa_lid) ? `${c.wa_lid}@lid` : c?.phone;
+      const r = await fetch(`${String(cfg.evolution_api_url).replace(/\/$/, '')}/message/sendText/${name}`, {
+        method: 'POST', headers: { apikey: String(cfg.evolution_api_key), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number, text: QUICK_TEXT }),
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ ok: false, error: `WhatsApp ${r.status}` }, 502);
+      const extId = res?.key?.id ?? null;
+      const { data: existing } = extId ? await admin.from('messages').select('id').eq('external_id', extId).maybeSingle() : { data: null };
+      if (existing) await admin.from('messages').update({ agent_id: t.user_id }).eq('id', existing.id);
+      else await admin.from('messages').insert({ conversation_id: conv.id, sender_type: 'agent', agent_id: t.user_id, content: QUICK_TEXT, external_id: extId, delivery_status: 'sent' });
+      const patch: Record<string, unknown> = { last_message_at: now };
+      if (!conv.assigned_agent_id) { patch.assigned_agent_id = t.user_id; patch.queue_status = 'em_atendimento'; }
+      await admin.from('conversations').update(patch).eq('id', conv.id);
+      return json({ ok: true });
+    }
+
     if (action === 'notify') {
       if (!(await isInternalCall(admin, req))) return json({ ok: false }, 401);
       const convId = String(body.conversation_id ?? '');
@@ -118,11 +156,19 @@ Deno.serve(async (req) => {
 
       const c = (conv as any).contacts, inst = (conv as any).whatsapp_instances;
       const name = c?.name && c.name !== 'Cliente' ? c.name : (c?.phone ? `+${c.phone}` : 'Cliente');
-      const r = await sendTo(targets, {
-        title: `💬 ${name} · ${inst?.short_name ?? inst?.name ?? 'WhatsApp'}`,
-        body: preview(m),
-        tag: `jea-conv-${convId}`,
-        url: `./?conversa=${convId}`,
+      // Cada aparelho recebe um código próprio para a resposta rápida pela notificação
+      const r = await sendTo(targets, async (userId) => {
+        const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+        await admin.from('notif_reply_tokens').insert({ token, conversation_id: convId, user_id: userId });
+        return {
+          title: `💬 ${name} · ${inst?.short_name ?? inst?.name ?? 'WhatsApp'}`,
+          body: preview(m),
+          tag: `jea-conv-${convId}`,
+          url: `./?conversa=${convId}`,
+          conv: convId,
+          replyToken: token,
+          quickText: QUICK_TEXT,
+        };
       });
       console.log(JSON.stringify({ diag: 'push', convId, targets: targets.length, ...r }));
       return json({ ok: true, ...r });

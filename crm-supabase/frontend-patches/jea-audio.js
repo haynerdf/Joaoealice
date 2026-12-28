@@ -622,12 +622,26 @@ setTimeout(refreshSubscription, 4000);
     }
     st = null;
   };
+  let lp = null;
+  const cancelLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
   document.addEventListener('touchstart', (e) => {
     const el = e.target.closest?.('[data-jea-conv]');
     if (!el || e.touches.length !== 1) return;
     st = { el, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, on: false, strip: null };
+    cancelLp();
+    lp = setTimeout(() => { // segurar o dedo: fixar / desafixar
+      lp = null;
+      if (!st || st.on) return;
+      const t = st.el; st = null;
+      const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      t.addEventListener('click', block, { capture: true, once: true });
+      setTimeout(() => t.removeEventListener('click', block, { capture: true }), 700);
+      if (navigator.vibrate) navigator.vibrate(20);
+      pinMenu(t);
+    }, 550);
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
+    if (lp && st && Math.hypot(e.touches[0].clientX - st.x0, e.touches[0].clientY - st.y0) > 8) cancelLp();
     if (!st) return;
     const dx = e.touches[0].clientX - st.x0, dy = e.touches[0].clientY - st.y0;
     if (!st.on) {
@@ -643,9 +657,352 @@ setTimeout(refreshSubscription, 4000);
     st.dx = Math.max(-160, Math.min(160, dx));
     paint();
   }, { passive: false });
-  document.addEventListener('touchend', () => end(true));
-  document.addEventListener('touchcancel', () => end(false));
+  document.addEventListener('touchend', () => { cancelLp(); end(true); });
+  document.addEventListener('touchcancel', () => { cancelLp(); end(false); });
+  document.addEventListener('contextmenu', (e) => { // computador: botão direito na conversa
+    const el = e.target.closest?.('[data-jea-conv]');
+    if (!el) return;
+    e.preventDefault();
+    pinMenu(el);
+  });
 })();
+
+/* ------------------------------------------------------------------ fixar conversa no topo */
+function pinMenu(el) {
+  const id = el.dataset.jeaConv, pinned = el.dataset.jeaPin === '1';
+  document.querySelectorAll('.jea-pinmenu').forEach((x) => x.remove());
+  const ov = document.createElement('div');
+  ov.className = 'jea-pinmenu';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,.35);display:flex;align-items:flex-end;justify-content:center';
+  const name = el.querySelector('.truncate')?.textContent ?? 'Conversa';
+  ov.innerHTML = `<div style="background:#fff;width:100%;max-width:420px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))">
+    <div style="font-weight:700;color:#0f172a;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</div>
+    <button type="button" data-a="pin" style="width:100%;text-align:left;padding:12px;border-radius:10px;font-size:15px;background:#f8fafc;margin-bottom:6px">${pinned ? '📌 Desafixar conversa' : '📌 Fixar no topo'}</button>
+    <button type="button" data-a="x" style="width:100%;padding:12px;border-radius:10px;font-size:15px;color:#64748b">Cancelar</button></div>`;
+  document.body.appendChild(ov);
+  ov.onclick = (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (e.target !== ov && !a) return;
+    ov.remove();
+    if (a === 'pin' && window.jeaUpdateConv) {
+      window.jeaUpdateConv(id, { pinned_at: pinned ? null : new Date().toISOString() });
+      toast(pinned ? 'Conversa desafixada' : '📌 Conversa fixada no topo', 2200);
+    }
+  };
+}
+
+/* ------------------------------------------------------------------ "digitando…" para o cliente */
+const typingAt = new Map();
+function typing(convId) {
+  if (!convId) return;
+  const now = Date.now();
+  if (now - (typingAt.get(convId) ?? 0) < 6000) return; // no máximo a cada 6 s
+  typingAt.set(convId, now);
+  const token = accessToken();
+  if (!token) return;
+  fetch(`${SB_URL}/functions/v1/send-message`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action: 'presence', conversationId: convId, presence: 'composing' }),
+  }).catch(() => {});
+}
+
+/* ------------------------------------------------------------------ folha (bottom sheet) genérica */
+function sheet(title, html) {
+  document.querySelectorAll('.jea-sheet').forEach((x) => x.remove());
+  const ov = document.createElement('div');
+  ov.className = 'jea-sheet';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center';
+  ov.innerHTML = `<div data-box style="background:#fff;width:100%;max-width:560px;max-height:88vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)">
+    <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #f1f5f9">
+      <b style="flex:1;font-size:15px;color:#0f172a">${title}</b>
+      <button type="button" data-close style="width:32px;height:32px;border-radius:999px;background:#f1f5f9;font-size:16px">✕</button></div>
+    <div data-body style="overflow-y:auto;flex:1;padding:12px 14px;font-size:14px;color:#334155">${html}</div></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.querySelector('[data-close]').onclick = close;
+  ov.onclick = (e) => { if (e.target === ov) close(); };
+  return { ov, body: ov.querySelector('[data-body]'), close };
+}
+const BTN = 'width:100%;padding:12px;border-radius:10px;font-weight:700;font-size:15px;color:#fff;background:#10b981';
+const INP = 'width:100%;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:16px';
+const api = (path, opts = {}) => fetch(`${SB_URL}${path}`, {
+  ...opts, headers: { apikey: SB_KEY, Authorization: `Bearer ${accessToken()}`, 'Content-Type': 'application/json', ...(opts.headers || {}) },
+});
+const sendFn = (body) => api('/functions/v1/send-message', { method: 'POST', body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ ok: false }));
+
+/* ------------------------------------------------------------------ botão ➕ do campo de mensagem */
+// opts: { conv, text, send(text, attach?) → Promise, setText(t) }
+function maisBtn(el, opts) {
+  if (!el) return;
+  el._o = opts;
+  if (el.dataset.jeaMais) return;
+  el.dataset.jeaMais = '1';
+  el.innerHTML = `<button type="button" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Mais opções" title="Mais: várias fotos, produto do site, Pix, agendar" style="font-size:20px;line-height:20px;font-weight:700">＋</button>`;
+  el.firstChild.onclick = () => {
+    const o = () => el._o;
+    const s = sheet('O que você quer enviar?', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${[['album', '🖼️', 'Várias fotos', 'em sequência, como álbum'], ['prod', '🛍️', 'Produto do site', 'foto, preço e link'],
+           ['pix', '💠', 'Pix da loja', 'chave CNPJ pronta'], ['agendar', '⏰', 'Agendar mensagem', 'envia na hora marcada'],
+           ['arquivo', '📎', 'Arquivo / PDF', 'foto, áudio ou PDF'], ['loc', '📍', 'Localização', 'endereço da loja']]
+          .map(([a, i, t, d]) => `<button type="button" data-a="${a}" style="text-align:left;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #f1f5f9">
+            <div style="font-size:24px">${i}</div><div style="font-weight:700;color:#0f172a;margin-top:4px">${t}</div><div style="font-size:12px;color:#64748b">${d}</div></button>`).join('')}
+      </div>`);
+    s.body.onclick = (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+      s.close();
+      if (a === 'album') album(o());
+      if (a === 'prod') produto(o());
+      if (a === 'pix') pix(o());
+      if (a === 'agendar') agendar(o());
+      if (a === 'arquivo') document.querySelector('input[type="file"][accept^="image/*,audio"]')?.click();
+      if (a === 'loc') locSheet(o().conv);
+    };
+  };
+}
+
+/* localização da loja (versão em folha, usada no ＋ no celular) */
+async function locSheet(convId) {
+  const s = sheet('📍 Enviar a localização da loja', '<div style="padding:20px;text-align:center;color:#94a3b8">Carregando…</div>');
+  let locs = [];
+  try { const r = await api('/rest/v1/store_locations?select=id,name,address&order=sort'); locs = r.ok ? await r.json() : []; } catch { /* */ }
+  if (!locs.length) { s.body.innerHTML = '<div style="padding:20px;text-align:center;color:#94a3b8">Nenhuma localização cadastrada.</div>'; return; }
+  s.body.innerHTML = locs.map((l) => `<div style="border:1px solid #f1f5f9;border-radius:10px;padding:10px;margin-bottom:8px">
+      <div style="font-weight:700;color:#0f172a">📍 ${esc(l.name)}</div><div style="font-size:12px;color:#64748b;margin:2px 0 8px">${esc(l.address)}</div>
+      <button type="button" data-id="${esc(l.id)}" style="${BTN};padding:9px;font-size:14px">Enviar localização</button></div>`).join('');
+  s.body.onclick = async (e) => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    b.disabled = true; b.textContent = 'Enviando…';
+    const j = await sendFn({ action: 'location', conversationId: convId, locationId: b.dataset.id });
+    s.close();
+    toast(j.ok ? '✅ Localização enviada' : 'Não foi possível enviar a localização', 3000);
+    if (j.ok && window.jeaRefresh) window.jeaRefresh();
+  };
+}
+
+/* várias fotos/vídeos de uma vez */
+function album(o) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*,video/*'; inp.multiple = true;
+  inp.onchange = async () => {
+    const files = [...(inp.files || [])].slice(0, 30);
+    if (!files.length) return;
+    const big = files.filter((f) => f.size > 15 * 1024 * 1024);
+    if (big.length) { toast(`${big.length} arquivo(s) passam de 15 MB e ficaram de fora`, 5000); }
+    const ok = files.filter((f) => f.size <= 15 * 1024 * 1024);
+    if (!ok.length) return;
+    const s = sheet(`Enviar ${ok.length} ${ok.length > 1 ? 'fotos/vídeos' : 'foto/vídeo'}`, `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px">${ok.map((f, i) => f.type.startsWith('video')
+        ? `<div style="aspect-ratio:1;background:#0f172a;color:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px">🎬</div>`
+        : `<img data-i="${i}" style="aspect-ratio:1;width:100%;object-fit:cover;border-radius:8px;background:#f1f5f9">`).join('')}</div>
+      <input data-cap placeholder="Legenda (vai na primeira foto, opcional)" style="${INP};margin-bottom:10px">
+      <button type="button" data-go style="${BTN}">Enviar ${ok.length} ➤</button>`);
+    const urls = [];
+    s.body.querySelectorAll('img[data-i]').forEach((im) => { const u = URL.createObjectURL(ok[+im.dataset.i]); urls.push(u); im.src = u; });
+    const go = s.body.querySelector('[data-go]');
+    go.onclick = async () => {
+      go.disabled = true;
+      const cap = s.body.querySelector('[data-cap]').value.trim();
+      let sent = 0;
+      for (let i = 0; i < ok.length; i++) {
+        const f = ok[i];
+        go.textContent = `Enviando ${i + 1} de ${ok.length}…`;
+        const type = f.type.startsWith('image') ? 'image' : 'document';
+        const r = await Promise.resolve(o.send(i === 0 ? cap : '', { type, name: f.name, url: URL.createObjectURL(f), file: f })).catch(() => false);
+        if (r !== false) sent++;
+      }
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      s.close();
+      toast(sent === ok.length ? `✅ ${sent} enviada${sent > 1 ? 's' : ''}` : `${sent} de ${ok.length} enviadas`, 3500);
+    };
+  };
+  inp.click();
+}
+
+/* Pix da loja */
+const PIX = { chave: '30167856000206', chaveFmt: '30.167.856/0002-06', nome: 'João e Alice Kids' };
+const brl = (n) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function pix(o) {
+  const s = sheet('💠 Enviar Pix da loja', `
+    <label style="font-size:13px;font-weight:600">Valor (opcional)</label>
+    <input data-v inputmode="decimal" placeholder="Ex.: 189,90" style="${INP};margin:4px 0 12px">
+    <div style="font-size:12px;color:#64748b;margin-bottom:6px">O cliente vai receber:</div>
+    <div data-prev style="white-space:pre-wrap;background:#d9fdd3;border-radius:10px;padding:10px;font-size:14px;margin-bottom:6px"></div>
+    <div style="white-space:pre-wrap;background:#d9fdd3;border-radius:10px;padding:10px;font-size:14px;margin-bottom:12px">${PIX.chave}</div>
+    <div style="font-size:12px;color:#64748b;margin-bottom:12px">A chave vai numa mensagem separada, para o cliente copiar com um toque.</div>
+    <button type="button" data-go style="${BTN}">Enviar Pix ➤</button>`);
+  const v = s.body.querySelector('[data-v]'), prev = s.body.querySelector('[data-prev]');
+  const texto = () => {
+    const n = Number(v.value.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
+    return `Segue nossa chave Pix (CNPJ) 💠
+${PIX.nome}
+CNPJ ${PIX.chaveFmt}` + (n > 0 ? `
+Valor: ${brl(n)}` : '') + `
+
+Depois é só enviar o comprovante por aqui 😊`;
+  };
+  const paint = () => { prev.textContent = texto(); };
+  v.oninput = paint; paint();
+  const go = s.body.querySelector('[data-go]');
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = 'Enviando…';
+    const a = await Promise.resolve(o.send(texto())).catch(() => false);
+    if (a !== false) await new Promise((ok) => setTimeout(ok, 900));
+    const b = a !== false ? await Promise.resolve(o.send(PIX.chave)).catch(() => false) : false;
+    s.close();
+    toast(b !== false ? '✅ Pix enviado' : 'Não foi possível enviar o Pix', 3500);
+  };
+}
+
+/* produto do site */
+const SITE = 'https://www.joaoealicekids.com.br/';
+const SITE_API = 'https://wyfkfqeyrddxuzdftqsu.supabase.co';
+const SITE_KEY = 'sb_publishable_AqVI7kt1pAKP5rB71R8GXg_t7QhhRgo';
+let siteCache = null;
+async function siteProducts() {
+  if (siteCache && Date.now() - siteCache.at < 10 * 60_000) return siteCache.list;
+  const r = await fetch(`${SITE_API}/rest/v1/products?active=eq.true&select=id,name,ref,price,price_cash,old_price,sizes,img,sold_out,cat&order=name.asc`, { headers: { apikey: SITE_KEY } });
+  const list = r.ok ? await r.json() : [];
+  siteCache = { at: Date.now(), list };
+  return list;
+}
+const absImg = (img) => (!img ? '' : /^https?:/.test(img) ? img : SITE + String(img).replace(/^\//, ''));
+function produto(o) {
+  const s = sheet('🛍️ Produto do site', `
+    <input data-q placeholder="Buscar por nome ou código" style="${INP};margin-bottom:10px">
+    <div data-l><div style="padding:20px;text-align:center;color:#94a3b8">Carregando…</div></div>`);
+  const q = s.body.querySelector('[data-q]'), box = s.body.querySelector('[data-l]');
+  let list = [];
+  const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const render = () => {
+    const t = norm(q.value.trim());
+    const rows = list.filter((p) => !t || norm(p.name).includes(t) || norm(p.ref).includes(t)).slice(0, 60);
+    box.innerHTML = rows.length ? rows.map((p) => `<button type="button" data-id="${esc(p.id)}" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px;border-radius:10px;border-bottom:1px solid #f8fafc">
+        <img src="${esc(absImg(p.img))}" alt="" loading="lazy" style="width:56px;height:56px;border-radius:8px;object-fit:cover;background:#f1f5f9;flex-shrink:0">
+        <span style="min-width:0;flex:1"><span style="display:block;font-weight:600;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</span>
+        <span style="display:block;font-size:12px;color:#64748b">${p.ref ? `Cód. ${esc(p.ref)} · ` : ''}${p.price > 0 ? brl(p.price) : 'Consulte'}${p.sold_out ? ' · <b style="color:#dc2626">esgotado</b>' : ''}</span></span></button>`).join('')
+      : '<div style="padding:20px;text-align:center;color:#94a3b8">Nenhum produto encontrado</div>';
+  };
+  siteProducts().then((l) => { list = l; render(); }).catch(() => { box.innerHTML = '<div style="padding:20px;text-align:center;color:#dc2626">Não foi possível abrir o catálogo do site</div>'; });
+  q.oninput = render;
+  setTimeout(() => q.focus(), 50);
+  box.onclick = (e) => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    const p = list.find((x) => x.id === b.dataset.id); if (!p) return;
+    const img = absImg(p.img);
+    const sizes = Array.isArray(p.sizes) && p.sizes.length ? `\nTamanhos: ${p.sizes.join(', ')}` : '';
+    const preco = p.price > 0 ? `\n💰 ${brl(p.price)}${p.price_cash > 0 && p.price_cash < p.price ? ` (${brl(p.price_cash)} no Pix)` : ''}` : '';
+    const cap0 = `*${p.name}*${preco}${sizes}\n🔗 ${SITE}#/produto/${encodeURIComponent(p.id)}`;
+    s.body.innerHTML = `
+      ${img ? `<img src="${esc(img)}" alt="" style="width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#f8fafc;margin-bottom:10px">` : ''}
+      ${p.sold_out ? '<div style="background:#fef2f2;color:#b91c1c;border-radius:10px;padding:8px;font-size:13px;margin-bottom:8px">⚠️ No site este produto está como esgotado.</div>' : ''}
+      <label style="font-size:13px;font-weight:600">Legenda</label>
+      <textarea data-cap rows="5" style="${INP};margin:4px 0 12px">${esc(cap0)}</textarea>
+      <button type="button" data-go style="${BTN}">Enviar para o cliente ➤</button>`;
+    const go = s.body.querySelector('[data-go]');
+    go.onclick = async () => {
+      go.disabled = true; go.textContent = 'Enviando…';
+      const caption = s.body.querySelector('[data-cap]').value.trim();
+      const r = img ? await sendFn({ action: 'send_urls', conversationId: o.conv, items: [{ url: img, caption }] }) : { ok: !!(await Promise.resolve(o.send(caption)).catch(() => false)) };
+      s.close();
+      toast(r.ok ? '✅ Produto enviado' : `Não foi possível enviar${r.error ? ': ' + r.error : ''}`, 3500);
+      if (r.ok && window.jeaRefresh) window.jeaRefresh();
+    };
+  };
+}
+
+/* mensagem agendada */
+const pad = (n) => String(n).padStart(2, '0');
+const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+async function agendar(o) {
+  const d0 = new Date(Date.now() + 60 * 60_000); d0.setSeconds(0, 0);
+  const s = sheet('⏰ Agendar mensagem', `
+    <label style="font-size:13px;font-weight:600">Mensagem</label>
+    <textarea data-t rows="4" placeholder="Escreva a mensagem" style="${INP};margin:4px 0 10px"></textarea>
+    <label style="font-size:13px;font-weight:600">Enviar em</label>
+    <input data-d type="datetime-local" style="${INP};margin:4px 0 6px" min="${localInput(new Date(Date.now() + 60_000))}">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${[['+1h', 60], ['+3h', 180], ['Amanhã 8h', 'am8'], ['Amanhã 14h', 'am14']]
+      .map(([l, v]) => `<button type="button" data-q="${v}" style="padding:6px 10px;border-radius:999px;background:#f1f5f9;font-size:12px;font-weight:600">${l}</button>`).join('')}</div>
+    <button type="button" data-go style="${BTN}">Agendar ⏰</button>
+    <div data-list style="margin-top:16px"></div>`);
+  const t = s.body.querySelector('[data-t]'), d = s.body.querySelector('[data-d]');
+  t.value = (o.text || '').trim();
+  d.value = localInput(d0);
+  s.body.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => {
+    const v = b.dataset.q; let x;
+    if (v === 'am8' || v === 'am14') { x = new Date(); x.setDate(x.getDate() + 1); x.setHours(v === 'am8' ? 8 : 14, 0, 0, 0); }
+    else x = new Date(Date.now() + Number(v) * 60_000);
+    d.value = localInput(x);
+  });
+  const list = s.body.querySelector('[data-list]');
+  const load = async () => {
+    let rows = [];
+    try { const r = await api(`/rest/v1/scheduled_messages?conversation_id=eq.${o.conv}&status=in.(pending,failed)&order=send_at&select=id,content,send_at,status,error`); rows = r.ok ? await r.json() : []; } catch { /* sem conexão */ }
+    list.innerHTML = rows.length ? `<div style="font-weight:700;margin-bottom:6px">Agendadas nesta conversa</div>` + rows.map((m) => `
+      <div style="border:1px solid #f1f5f9;border-radius:10px;padding:8px;margin-bottom:6px">
+        <div style="font-size:12px;color:${m.status === 'failed' ? '#dc2626' : '#0369a1'};font-weight:700">${m.status === 'failed' ? '⚠️ Falhou' : '⏰'} ${new Date(m.send_at).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${m.error ? ' · ' + esc(m.error) : ''}</div>
+        <div style="white-space:pre-wrap;font-size:13px;margin:4px 0">${esc(m.content)}</div>
+        ${m.status === 'pending' ? `<button type="button" data-cancel="${m.id}" style="font-size:12px;color:#dc2626;font-weight:700">Cancelar</button>` : ''}</div>`).join('') : '';
+    list.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = async () => {
+      if (!confirm('Cancelar esta mensagem agendada?')) return;
+      await api(`/rest/v1/scheduled_messages?id=eq.${b.dataset.cancel}`, { method: 'PATCH', body: JSON.stringify({ status: 'canceled' }) });
+      toast('Agendamento cancelado', 2500); load();
+    });
+  };
+  load();
+  const go = s.body.querySelector('[data-go]');
+  go.onclick = async () => {
+    const content = t.value.trim(), when = new Date(d.value);
+    if (!content) { toast('Escreva a mensagem', 2500); return; }
+    if (!(when.getTime() > Date.now() + 30_000)) { toast('Escolha um horário no futuro', 2500); return; }
+    go.disabled = true;
+    const r = await api('/rest/v1/scheduled_messages', { method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ conversation_id: o.conv, content, send_at: when.toISOString(), created_by: userId() }) }).catch(() => ({ ok: false }));
+    go.disabled = false;
+    if (!r.ok) { toast('Não foi possível agendar', 4000); return; }
+    toast(`⏰ Agendada para ${when.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`, 3500);
+    if ((o.text || '').trim() === content && o.setText) o.setText('');
+    t.value = ''; load();
+  };
+}
+
+/* ------------------------------------------------------------------ galeria da conversa */
+function galBtn(el, convId) {
+  if (!el) return;
+  el._conv = convId;
+  if (el.dataset.jeaGal) return;
+  el.dataset.jeaGal = '1';
+  el.innerHTML = `<button type="button" title="Fotos, vídeos e arquivos da conversa" aria-label="Galeria" class="rounded-lg border border-slate-200 px-2 py-1.5 text-sm hover:bg-slate-50" style="line-height:16px">🖼️</button>`;
+  el.firstChild.onclick = async () => {
+    const s = sheet('🖼️ Fotos, vídeos e arquivos', '<div style="padding:20px;text-align:center;color:#94a3b8">Carregando…</div>');
+    let rows = [];
+    try {
+      const r = await api(`/rest/v1/messages?conversation_id=eq.${el._conv}&media_url=not.is.null&deleted_at=is.null&media_type=in.(image,document)&sender_type=neq.internal_note&select=id,media_url,media_type,content,created_at,sender_type&order=created_at.desc&limit=300`);
+      rows = r.ok ? await r.json() : [];
+    } catch { s.body.innerHTML = '<div style="padding:20px;text-align:center;color:#dc2626">Sem conexão. Tente de novo.</div>'; return; }
+    const fotos = rows.filter((m) => m.media_type === 'image' || VIDEO_RE.test(m.media_url));
+    const docs = rows.filter((m) => !fotos.includes(m));
+    if (!rows.length) { s.body.innerHTML = '<div style="padding:20px;text-align:center;color:#94a3b8">Nenhuma foto, vídeo ou arquivo nesta conversa</div>'; return; }
+    s.body.innerHTML = `
+      ${fotos.length ? `<div style="font-weight:700;margin-bottom:6px">Fotos e vídeos (${fotos.length})</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-bottom:14px">${fotos.map((m) => VIDEO_RE.test(m.media_url)
+        ? `<button type="button" data-v="${esc(m.media_url)}" style="aspect-ratio:1;background:#0f172a;color:#fff;border-radius:6px;font-size:26px">▶️</button>`
+        : `<button type="button" data-f="${esc(m.media_url)}" style="aspect-ratio:1;padding:0;border-radius:6px;overflow:hidden;background:#f1f5f9"><img src="${esc(m.media_url)}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover"></button>`).join('')}</div>` : ''}
+      ${docs.length ? `<div style="font-weight:700;margin-bottom:6px">Arquivos (${docs.length})</div>` + docs.map((m) => `
+        <a href="${esc(m.media_url)}" target="_blank" rel="noopener" style="display:flex;gap:8px;align-items:center;padding:8px;border:1px solid #f1f5f9;border-radius:10px;margin-bottom:4px;color:#0f172a">
+          📄 <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.content || 'Arquivo')}</span>
+          <span style="font-size:11px;color:#94a3b8">${new Date(m.created_at).toLocaleDateString('pt-BR')}</span></a>`).join('') : ''}`;
+    s.body.onclick = (e) => {
+      const f = e.target.closest('[data-f]'), v = e.target.closest('[data-v]');
+      if (f) openPhoto(f.dataset.f);
+      if (v) {
+        const box = sheet('🎬 Vídeo', `<video src="${esc(v.dataset.v)}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000"></video>`);
+        box.ov.style.zIndex = '9996';
+      }
+    };
+  };
+}
+
 
 /* ------------------------------------------------------------------ câmera + cortar a foto */
 function camBtn(el, attach) {
@@ -943,8 +1300,14 @@ async function cropper(file, done) {
 }
 
 /* ------------------------------------------------------------------ abrir a conversa da notificação */
-function openConversation(id) {
+function focusComposer() {
+  let n = 0;
+  const t = () => { const ta = document.querySelector('textarea[placeholder*="Mensagem"]'); if (ta) ta.focus(); else if (n++ < 20) setTimeout(t, 300); };
+  setTimeout(t, 500);
+}
+function openConversation(id, write) {
   if (!id) return;
+  if (write) focusComposer();
   const t0 = Date.now();
   let refreshed = false;
   const tryOpen = () => {
@@ -963,14 +1326,15 @@ function openConversation(id) {
 }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (e.data?.type === 'jea-open-conversation') openConversation(e.data.id);
+    if (e.data?.type === 'jea-open-conversation') openConversation(e.data.id, e.data.write);
   });
 }
 (function fromUrl() {
-  const id = new URLSearchParams(location.search).get('conversa');
+  const qs = new URLSearchParams(location.search);
+  const id = qs.get('conversa'), write = qs.get('escrever') === '1';
   if (!id) return;
   history.replaceState(null, '', location.pathname); // não reabrir ao atualizar
-  const wait = () => (window.jeaSelectConv ? openConversation(id) : setTimeout(wait, 400));
+  const wait = () => (window.jeaSelectConv ? openConversation(id, write) : setTimeout(wait, 400));
   wait();
 })();
 
@@ -1265,4 +1629,4 @@ async function pickConversation() {
   setTimeout(() => q.focus(), 50);
 }
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation, forward, msgMenu, react, followup, selStart, selStop };
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation, forward, msgMenu, react, followup, selStart, selStop, maisBtn, galBtn, typing };
