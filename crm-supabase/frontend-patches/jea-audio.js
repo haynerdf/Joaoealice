@@ -647,11 +647,9 @@ setTimeout(refreshSubscription, 4000);
 })();
 
 /* ------------------------------------------------------------------ câmera + cortar a foto */
-// attach(arquivo, legenda) recebe a foto pronta; draft() devolve o que já está escrito na caixa de mensagem
-function camBtn(el, attach, draft) {
+function camBtn(el, attach) {
   if (!el) return;
   el._attach = attach;
-  el._draft = draft;
   if (el.dataset.ready) return;
   el.dataset.ready = '1';
   el.style.cssText = 'position:relative;display:inline-flex';
@@ -677,7 +675,7 @@ function camBtn(el, attach, draft) {
   };
   const onFile = (inp) => () => {
     const f = inp.files?.[0];
-    if (f) cropper(f, (out, caption) => el._attach?.(out, caption), el._draft?.() ?? '');
+    if (f) cropper(f, (out) => el._attach?.(out));
   };
   cam.onchange = onFile(cam);
   gal.onchange = onFile(gal);
@@ -692,7 +690,64 @@ async function loadImg(file) {
   return img;
 }
 
-async function cropper(file, done, caption = '') {
+// Texto escrito em cima da foto: letras pretas em fundo branco arredondado, linha a linha, centralizado.
+// lab = { text, x, y (centro, 0 a 1 dentro do corte), size (letra, em milésimos da largura do corte) }.
+// O cálculo é sempre numa foto de 1000 de largura, para a prévia e a foto final saírem idênticas.
+function textLayout(lab, ratioHW) {
+  const g = document.createElement('canvas').getContext('2d');
+  const font = (fs) => `500 ${fs}px system-ui, -apple-system, Roboto, sans-serif`;
+  const H = 1000 * ratioHW;
+  for (let fs = lab.size; ; fs *= 0.9) {
+    g.font = font(fs);
+    const pad = fs * 0.4, max = 960 - pad * 2, lines = [];
+    let fits = true;
+    for (const raw of lab.text.split('\n').map((l) => l.trim()).filter(Boolean)) {
+      let cur = '';
+      for (const word of raw.split(/\s+/)) {
+        const next = cur ? `${cur} ${word}` : word;
+        if (cur && g.measureText(next).width > max) { lines.push(cur); cur = word; } else cur = next;
+        if (g.measureText(cur).width > max) fits = false;
+      }
+      lines.push(cur);
+    }
+    const lh = fs * 1.28, h = lh * lines.length + pad * 0.5;
+    if ((!fits || h > H * 0.96) && fs > 8) continue;
+    const ws = lines.map((l) => g.measureText(l).width + pad * 2);
+    // linhas de largura quase igual ficam com a mesma largura (sem degrauzinho)
+    for (let n = 0; n < ws.length; n++) for (let i = 1; i < ws.length; i++) if (Math.abs(ws[i] - ws[i - 1]) < fs * 0.5) ws[i] = ws[i - 1] = Math.max(ws[i], ws[i - 1]);
+    const w = Math.max(...ws);
+    const cx = Math.max(w / 2, Math.min(lab.x * 1000, 1000 - w / 2)), cy = Math.max(h / 2, Math.min(lab.y * H, H - h / 2));
+    return { lines, ws, w, h, lh, pad, fs, font: font(fs), left: cx - w / 2, top: cy - h / 2 };
+  }
+}
+function paintText(g, t) { // desenha com o canto superior esquerdo em 0,0
+  const R = t.fs * 0.3, n = t.lines.length, mid = t.w / 2;
+  const yTop = (i) => (i === 0 ? 0 : t.pad * 0.25 + t.lh * i), yBot = (i) => (i === n - 1 ? t.h : t.pad * 0.25 + t.lh * (i + 1));
+  g.fillStyle = '#fff';
+  t.ws.forEach((w, i) => {
+    // canto arredondado só onde a linha vizinha é mais estreita; onde é mais larga, curva para dentro
+    const corner = (j) => (j < 0 || j >= n ? R : Math.max(0, Math.min(R, (w - t.ws[j]) / 4)));
+    const a = corner(i - 1), b = corner(i + 1), y0 = yTop(i), y1 = yBot(i), x0 = mid - w / 2, x1 = mid + w / 2;
+    g.beginPath();
+    g.moveTo(x0 + a, y0); g.lineTo(x1 - a, y0); g.quadraticCurveTo(x1, y0, x1, y0 + a);
+    g.lineTo(x1, y1 - b); g.quadraticCurveTo(x1, y1, x1 - b, y1);
+    g.lineTo(x0 + b, y1); g.quadraticCurveTo(x0, y1, x0, y1 - b);
+    g.lineTo(x0, y0 + a); g.quadraticCurveTo(x0, y0, x0 + a, y0);
+    g.fill();
+    if (i < n - 1) g.fillRect(mid - Math.min(w, t.ws[i + 1]) / 2 + R, y1 - 1, Math.min(w, t.ws[i + 1]) - R * 2, 2); // sem risco entre as linhas
+    for (const [j, y, dir] of [[i - 1, y0, 1], [i + 1, y1, -1]]) {
+      if (j < 0 || j >= n || t.ws[j] <= w) continue;
+      const f = Math.min(R, (t.ws[j] - w) / 4);
+      for (const [x, sx] of [[x0, -1], [x1, 1]]) {
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + sx * f, y); g.quadraticCurveTo(x, y, x, y + dir * f); g.fill();
+      }
+    }
+  });
+  g.fillStyle = '#111'; g.font = t.font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  t.lines.forEach((l, i) => g.fillText(l, mid, t.pad * 0.25 + t.lh * (i + 0.53)));
+}
+
+async function cropper(file, done) {
   let src = await loadImg(file);
   let rot = 0; // 0, 90, 180, 270
   const ov = document.createElement('div');
@@ -703,22 +758,35 @@ async function cropper(file, done, caption = '') {
       <div data-r="box" style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none">
         ${['nw', 'ne', 'sw', 'se'].map((c) => `<span data-h="${c}" style="position:absolute;width:26px;height:26px;${c[0] === 'n' ? 'top' : 'bottom'}:-13px;${c[1] === 'w' ? 'left' : 'right'}:-13px;border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`).join('')}
         <div style="position:absolute;inset:0;background:linear-gradient(#fff6,#fff6) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff6,#fff6) 0 66.6%/100% 1px no-repeat;pointer-events:none"></div>
-      </div></div>
+      </div>
+      <canvas data-r="lab" style="position:absolute;display:none;touch-action:none;cursor:move;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))"></canvas></div>
     <div style="padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#111;color:#fff;font:14px system-ui">
       <div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px" data-r="ratios">
         ${[['Livre', 0], ['1:1', 1], ['4:5', 0.8], ['9:16', 9 / 16], ['3:4', 0.75]].map(([l, v]) => `<button type="button" data-v="${v}" style="padding:6px 10px;border-radius:999px;border:1px solid #444;color:#fff;background:transparent">${l}</button>`).join('')}
         <button type="button" data-rot style="padding:6px 10px;border-radius:999px;border:1px solid #444;color:#fff;background:transparent">⟳ Girar</button>
       </div>
-      <textarea data-r="cap" rows="2" aria-label="Legenda da foto" placeholder="Escreva uma legenda (opcional)" style="display:block;width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid #444;background:#222;color:#fff;font:16px/1.35 system-ui;resize:none;outline:none;touch-action:auto;user-select:text;-webkit-user-select:text"></textarea>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button type="button" data-text style="flex:1;padding:10px;border-radius:12px;background:#fff;color:#111;font-weight:700">Aa Escrever legenda na foto</button>
+        <span data-r="size" style="display:none;gap:6px">
+          <button type="button" data-size="0.85" aria-label="Diminuir texto" style="width:44px;padding:10px 0;border-radius:12px;background:#333;color:#fff;font-weight:700">A−</button>
+          <button type="button" data-size="1.18" aria-label="Aumentar texto" style="width:44px;padding:10px 0;border-radius:12px;background:#333;color:#fff;font-weight:700">A+</button>
+          <button type="button" data-untext aria-label="Tirar texto da foto" style="width:44px;padding:10px 0;border-radius:12px;background:#333;color:#fff">🗑️</button>
+        </span>
+      </div>
       <div style="display:flex;gap:10px">
         <button type="button" data-cancel style="flex:1;padding:12px;border-radius:12px;background:#333;color:#fff;font-weight:600">Cancelar</button>
         <button type="button" data-ok style="flex:2;padding:12px;border-radius:12px;background:#22c55e;color:#fff;font-weight:700">✓ Usar foto</button>
       </div>
+    </div>
+    <div data-r="edit" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,.82);flex-direction:column;gap:10px;padding:14px;color:#fff;font:15px system-ui">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>Legenda sobre a foto</b>
+        <button type="button" data-done style="padding:10px 18px;border-radius:12px;background:#22c55e;color:#fff;font-weight:700">Pronto</button></div>
+      <textarea data-r="txt" rows="5" aria-label="Legenda sobre a foto" placeholder="Sapatilha&#10;De R$ 69,99❌&#10;Por R$ 35,00✅&#10;Disponível no 03" style="width:100%;box-sizing:border-box;min-height:0;padding:12px;border-radius:14px;border:0;background:#fff;color:#111;text-align:center;font:500 20px/1.35 system-ui;resize:none;outline:none;touch-action:auto;user-select:text;-webkit-user-select:text"></textarea>
+      <div data-r="emo" style="display:flex;gap:8px;justify-content:center">${['❌', '✅', '🔥', '💕', '🎀', '👶'].map((x) => `<button type="button" data-e="${x}" style="width:44px;height:44px;border-radius:12px;background:#333;font-size:22px">${x}</button>`).join('')}</div>
     </div>`;
   document.body.appendChild(ov);
   const $ = (q) => ov.querySelector(q);
-  const stage = $('[data-r=stage]'), cv = $('[data-r=cv]'), box = $('[data-r=box]'), cap = $('[data-r=cap]');
-  cap.value = caption;
+  const stage = $('[data-r=stage]'), cv = $('[data-r=cv]'), box = $('[data-r=box]');
   let ratio = 0, view = { x: 0, y: 0, w: 0, h: 0, s: 1 }, b = { x: 0, y: 0, w: 0, h: 0 };
 
   const dims = () => (rot % 180 ? { w: src.height, h: src.width } : { w: src.width, h: src.height });
@@ -736,7 +804,7 @@ async function cropper(file, done, caption = '') {
     g.translate(d.w / 2, d.h / 2); g.rotate((rot * Math.PI) / 180);
     g.drawImage(src, -src.width / 2, -src.height / 2);
     if (resetBox) return setRatio(ratio);
-    // a área mudou de tamanho (ex.: abriu o teclado para a legenda): mantém o mesmo corte da foto
+    // a área mudou de tamanho (ex.: abriu o teclado): mantém o mesmo corte da foto
     const k = view.s / old.s;
     b = { x: view.x + (b.x - old.x) * k, y: view.y + (b.y - old.y) * k, w: b.w * k, h: b.h * k };
     place();
@@ -756,7 +824,55 @@ async function cropper(file, done, caption = '') {
     b.y = Math.max(view.y, Math.min(b.y, view.y + view.h - b.h));
   }
   function draw() { clamp(); place(); }
-  function place() { Object.assign(box.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); }
+  function place() {
+    Object.assign(box.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
+    placeText();
+  }
+
+  // ---- texto em cima da foto: toque para editar, arraste para mudar de lugar
+  const labEl = $('[data-r=lab]'), edit = $('[data-r=edit]'), txt = $('[data-r=txt]');
+  const lab = { text: '', x: 0.5, y: 0.85, size: 55 };
+  let lt = null; // último desenho do texto
+  function placeText() {
+    const on = !!lab.text.trim();
+    labEl.style.display = on ? 'block' : 'none';
+    $('[data-r=size]').style.display = on ? 'flex' : 'none';
+    $('[data-text]').textContent = on ? 'Aa Editar legenda' : 'Aa Escrever legenda na foto';
+    if (!on || b.w < 1 || b.h < 1) return;
+    lt = textLayout(lab, b.h / b.w);
+    const k = b.w / 1000, dpr = Math.min(devicePixelRatio || 1, 3);
+    labEl.width = Math.ceil(lt.w * k * dpr); labEl.height = Math.ceil(lt.h * k * dpr);
+    Object.assign(labEl.style, { left: b.x + lt.left * k + 'px', top: b.y + lt.top * k + 'px', width: lt.w * k + 'px', height: lt.h * k + 'px' });
+    const g = labEl.getContext('2d');
+    g.scale(k * dpr, k * dpr);
+    paintText(g, lt);
+  }
+  const openText = () => { txt.value = lab.text; edit.style.display = 'flex'; txt.focus(); };
+  $('[data-text]').onclick = openText;
+  $('[data-done]').onclick = () => { lab.text = txt.value.trim(); txt.blur(); edit.style.display = 'none'; placeText(); };
+  $('[data-untext]').onclick = () => { lab.text = ''; placeText(); };
+  ov.querySelectorAll('[data-size]').forEach((x) => { x.onclick = () => { lab.size = Math.max(25, Math.min(160, lt.fs * +x.dataset.size)); placeText(); }; });
+  $('[data-r=emo]').addEventListener('mousedown', (e) => e.preventDefault()); // mantém o teclado aberto
+  $('[data-r=emo]').onclick = (e) => {
+    const x = e.target.closest('[data-e]')?.dataset.e;
+    if (x) { txt.setRangeText(x, txt.selectionStart, txt.selectionEnd, 'end'); txt.focus(); }
+  };
+  let ld = null, wasTap = false;
+  labEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); labEl.setPointerCapture(e.pointerId);
+    ld = { x: e.clientX, y: e.clientY, cx: (lt.left + lt.w / 2) / 1000, cy: (lt.top + lt.h / 2) / 1000 * (b.w / b.h), moved: false };
+  });
+  labEl.addEventListener('pointermove', (e) => {
+    if (!ld) return;
+    const dx = e.clientX - ld.x, dy = e.clientY - ld.y;
+    if (!ld.moved && Math.hypot(dx, dy) < 6) return;
+    ld.moved = true;
+    lab.x = ld.cx + dx / b.w; lab.y = ld.cy + dy / b.h;
+    placeText();
+  });
+  labEl.addEventListener('pointerup', () => { const tap = ld && !ld.moved; ld = null; wasTap = tap; });
+  labEl.addEventListener('pointercancel', () => { ld = null; });
+  labEl.addEventListener('click', () => { if (wasTap) openText(); }); // no click, para o iPhone abrir o teclado
 
   let drag = null;
   box.addEventListener('pointerdown', (e) => {
@@ -792,9 +908,6 @@ async function cropper(file, done, caption = '') {
   const ro = new ResizeObserver(() => { if (ready) layout(false); });
   const close = () => { ro.disconnect(); ov.remove(); };
   ro.observe(stage);
-  // escrevendo a legenda: esconde os botões de proporção para sobrar espaço para a foto com o teclado aberto
-  cap.onfocus = () => { $('[data-r=ratios]').style.display = 'none'; };
-  cap.onblur = () => { $('[data-r=ratios]').style.display = 'flex'; };
   $('[data-r=ratios]').onclick = (e) => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.hasAttribute('data-rot')) { rot = (rot + 90) % 360; layout(true); } else setRatio(+t.dataset.v);
@@ -816,9 +929,14 @@ async function cropper(file, done, caption = '') {
     const og = out.getContext('2d');
     og.imageSmoothingQuality = 'high';
     og.drawImage(full, sx, sy, sw, sh, 0, 0, out.width, out.height);
+    if (lab.text) {
+      const t = textLayout(lab, b.h / b.w), z = out.width / 1000;
+      og.setTransform(z, 0, 0, z, t.left * z, t.top * z);
+      paintText(og, t);
+    }
     const blob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.9));
     close();
-    if (blob) done(new File([blob], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' }), cap.value.trim());
+    if (blob) done(new File([blob], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' }));
   };
   requestAnimationFrame(() => { layout(true); ready = true; });
 }
