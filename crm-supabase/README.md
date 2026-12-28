@@ -181,3 +181,8 @@ O botão 📷 abre a tela de corte (`cropper`, em `frontend-patches/jea-audio.js
 - "Usar foto" anexa a foto e põe a legenda na caixa de mensagem; ela segue como `caption` no envio que já existia.
 - O que já estava escrito na caixa aparece como legenda; "Cancelar" não mexe em nada.
 - No build: `camBtn(el, (foto, legenda) => ..., () => textoAtual)`.
+
+## Grupo "Fotos produtos" (28/12/2026)
+Migração `012_grupo_fotos_produtos.sql`. Os três números participam do grupo, mas ele está liberado em `whatsapp_groups`
+só no da **Natália**: liberar nos outros repetiria cada foto. Todos os vendedores veem; robô, sugestão de foto e
+notificação não atuam em grupo. Para tirar da central: `update whatsapp_groups set enabled = false where name = 'Fotos produtos';`
