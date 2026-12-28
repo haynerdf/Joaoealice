@@ -303,9 +303,30 @@ async function instances(token) {
   instCache = { at: Date.now(), list };
   return list;
 }
-function statusBtn(el, url, content, id) {
+// Grupos em que nenhuma foto pode ir para o status (dados de pagamento de clientes)
+const SEM_STATUS = /comprovante/i;
+const grupoStatus = new Map();
+function podeStatus(conv) {
+  if (!conv) return Promise.resolve(false);
+  if (!grupoStatus.has(conv)) {
+    grupoStatus.set(conv, fetch(`${SB_URL}/rest/v1/conversations?id=eq.${conv}&select=contacts(name)`, {
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+    }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((l) => {
+      const nome = l[0]?.contacts?.name;
+      return !!nome && !SEM_STATUS.test(nome);
+    }).catch(() => { grupoStatus.delete(conv); return false; }));
+  }
+  return grupoStatus.get(conv);
+}
+function statusBtn(el, url, content, id, conv) {
   if (!el || el.dataset.jeaSt === id) return;
   el.dataset.jeaSt = id;
+  podeStatus(conv).then((ok) => {
+    if (ok) statusForm(el, url, content, id);
+    else delete el.dataset.jeaSt; // sem botão; se foi falha de rede, tenta de novo na próxima atualização da tela
+  });
+}
+function statusForm(el, url, content, id) {
   const caption = String(content || '').replace(/^👥 [^:]*:?\s*/, '');
   el.innerHTML = `<button type="button" data-open style="display:flex;align-items:center;gap:6px;margin:2px 0 6px;padding:6px 10px;border-radius:999px;background:#db2777;color:#fff;font-size:12px;font-weight:600">📢 Postar no status</button>`;
   el.querySelector('[data-open]').onclick = async () => {
@@ -321,7 +342,7 @@ function statusBtn(el, url, content, id) {
         <button type="button" data-cancel style="padding:6px 10px;border-radius:8px;background:#fff;border:1px solid #fbcfe8;color:#9d174d">Cancelar</button>
       </div>
       <div data-msg style="margin-top:4px;font-size:11px"></div></div>`;
-    el.querySelector('[data-cancel]').onclick = () => { delete el.dataset.jeaSt; statusBtn(el, url, content, id); };
+    el.querySelector('[data-cancel]').onclick = () => { statusForm(el, url, content, id); };
     const go = el.querySelector('[data-go]'), msg = el.querySelector('[data-msg]');
     let armed = false;
     go.onclick = async () => {
