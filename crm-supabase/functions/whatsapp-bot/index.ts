@@ -21,6 +21,8 @@ const NUM: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, 
 
 // Peças que só existem para menina / para menino (as que servem aos dois — conjunto, body, meia — ficam de fora)
 const FEMALE_ITEMS = /\b(vestid\w*|saias?|saia[- ]short\w*|tiaras?|lac(o|os|inho|inhos)|presilhas?|faixa de cabelo|faixinhas?|mai(o|os)|biquin\w*|calcinhas?|sutias?|sapatilhas?|collant\w*|tutu|roupa de (ballet|bale)|ballet|bale|bolsinha)\b/;
+// Móveis de bebê: já se sabe que é para bebê, então o robô não pergunta a idade
+const BABY_FURNITURE = /\b(ber[cç]os?|minicam\w*|mini[- ]cama\w*|roupeir\w*|guarda[- ]?roupas?|c[oô]modas?|trocador\w*|m[oó]veis|m[oó]vel|kit quarto|quarto de beb[eê]|dormit[oó]ri\w*|poltrona de amamenta\w*)\b/;
 const MALE_ITEMS = /\b(cuecas?|sungas?|gravat\w*|suspensori\w*|ternos?|gravata borboleta)\b/;
 
 function detectGender(text: string): string | null {
@@ -81,7 +83,7 @@ const FINISH = 'Perfeito, obrigada! 🥰 Já anotei tudo aqui e uma de nossas at
 function nextQuestion(d: any): { text: string; step: string } {
   if (!d.need) return { text: Q_NEED, step: 'need' };
   if (!d.gender) return { text: Q_GENDER, step: 'gender' };
-  if (!d.age) return { text: qAge(d.gender), step: 'age' };
+  if (!d.age && !BABY_FURNITURE.test(norm(String(d.need ?? '')))) return { text: qAge(d.gender), step: 'age' };
   return { text: FINISH, step: 'done' };
 }
 
@@ -213,7 +215,7 @@ Deno.serve(async (req) => {
   if (finished) {
     await admin.from('messages').insert({
       conversation_id: convId, sender_type: 'internal_note', agent_id: null, delivery_status: 'sent',
-      content: `🤖 Atendimento automático\nProcura: ${data.need ?? '—'}\nPara: ${data.gender ?? '—'}\nIdade/tamanho: ${data.age ?? '—'}`,
+      content: `🤖 Atendimento automático\nProcura: ${data.need ?? '—'}\nPara: ${data.gender ?? '—'}\nIdade/tamanho: ${data.age ?? (BABY_FURNITURE.test(norm(String(data.need ?? ''))) ? 'bebê (móvel)' : '—')}`,
     });
     // Pede ao catálogo fotos parecidas com o que o cliente quer (vira nota para a atendente)
     try {
