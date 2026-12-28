@@ -58,6 +58,15 @@ function meaningful(text: string): boolean {
   return t.length >= 4;
 }
 
+/** Só reação, emoji ou figurinha (ex.: ❤️ num status): não é pedido de atendimento, o robô fica quieto. */
+function onlyReaction(m: any): boolean {
+  const c = String(m.content ?? '').trim();
+  if (/^Reagiu (ao seu status )?com /.test(c) || c === 'Figurinha') return true;
+  return !m.media_type && !/[\p{L}\p{N}?]/u.test(c);
+}
+/** Pedido feito no site já chega completo: quem responde é a atendente. */
+const SITE_ORDER = /^\*Pedido #\d+/;
+
 function greeting() {
   const h = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hour12: false, timeZone: 'America/Araguaina' }).format(new Date()));
   return h >= 5 && h < 12 ? 'bom dia' : h >= 12 && h < 18 ? 'boa tarde' : 'boa noite';
@@ -94,10 +103,13 @@ Deno.serve(async (req) => {
   if (!dry) await new Promise((r) => setTimeout(r, 4000));
 
   const { data: conv } = await admin.from('conversations')
-    .select('id, assigned_agent_id, whatsapp_instances(api_instance_key, bot_enabled), contacts(phone, wa_lid)')
+    .select('id, assigned_agent_id, queue_status, whatsapp_instances(api_instance_key, bot_enabled), contacts(phone, wa_lid)')
     .eq('id', convId).maybeSingle();
   const inst = (conv as any)?.whatsapp_instances, contact = (conv as any)?.contacts;
   if (!conv || !inst?.bot_enabled) return out({ skip: 'robô desligado neste número' });
+  // Conversa entre os próprios números da loja: o robô não entra
+  const { data: own } = await admin.from('whatsapp_instances').select('phone_number');
+  if ((own ?? []).some((o: any) => o.phone_number && o.phone_number.replace(/\D/g, '') === contact?.phone)) return out({ skip: 'número da própria loja' });
 
   const { data: sess } = await admin.from('bot_sessions').select('*').eq('conversation_id', convId).maybeSingle();
   const since = new Date(Date.now() - HOURS_24).toISOString();
@@ -114,9 +126,16 @@ Deno.serve(async (req) => {
   const sentIds: string[] = sess?.data?.sent_ids ?? [];
   const isHuman = (m: any) => m.sender_type === 'agent' && !sentIds.includes(m.external_id ?? '') && !PHONE_GREETING.test(norm(m.content));
 
-  // Atendente assumiu → o robô sai
-  const active = sess && !['done', 'handed'].includes(sess.step);
-  if (conv.assigned_agent_id || (active && list.some((m) => isHuman(m) && m.created_at >= sess.started_at))) {
+  const recent = list.filter((m) => m.sender_type === 'customer' && new Date(last.created_at).getTime() - new Date(m.created_at).getTime() < 2 * 60_000);
+  if (recent.every(onlyReaction)) return out({ skip: 'só reação/emoji/figurinha' });
+  if (recent.some((m) => SITE_ORDER.test(m.content ?? ''))) return out({ skip: 'pedido do site' });
+
+  // Atendente assumiu → o robô sai. Conversa finalizada que o cliente reabriu volta para "aguardando"
+  // ainda com o nome da última atendente: essa conta como sem atendente.
+  const attended = !!conv.assigned_agent_id && conv.queue_status !== 'aguardando';
+  // Sessão largada pela metade há mais de 12 h não continua: o cliente voltou, começa de novo
+  const active = sess && !['done', 'handed'].includes(sess.step) && Date.now() - new Date(sess.updated_at).getTime() < 12 * 3600_000;
+  if (attended || (active && list.some((m) => isHuman(m) && m.created_at >= sess.started_at))) {
     if (active && !dry) await admin.from('bot_sessions').update({ step: 'handed', done_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('conversation_id', convId);
     return out({ skip: 'conversa com atendente' });
   }
