@@ -175,3 +175,9 @@ Migração `011_conversa_so_de_quem_assumiu.sql`. A regra vale no banco (RLS), n
 - no build, `jeaEsconder` pergunta a cada 5 s quais conversas saíram (`conversas_ocultas`, só ids) e tira da tela;
   antes de enviar, `jeaPode` confere se outro vendedor não assumiu.
 A regra é por **login**: duas pessoas no mesmo login veem as mesmas conversas.
+
+## Legenda na foto da câmera (28/12/2026)
+O botão 📷 abre a tela de corte (`cropper`, em `frontend-patches/jea-audio.js`), que agora tem o campo de legenda.
+- "Usar foto" anexa a foto e põe a legenda na caixa de mensagem; ela segue como `caption` no envio que já existia.
+- O que já estava escrito na caixa aparece como legenda; "Cancelar" não mexe em nada.
+- No build: `camBtn(el, (foto, legenda) => ..., () => textoAtual)`.
