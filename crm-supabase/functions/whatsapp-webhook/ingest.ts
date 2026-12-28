@@ -338,8 +338,12 @@ export async function ingestEvolutionEvent(
     .order('last_message_at', { ascending: false }).limit(1).maybeSingle();
   if (!conv) {
     const ins = await admin.from('conversations').insert({ instance_id: instanceId, contact_id: contact.id, last_message_at: sentAt }).select('id').single();
-    if (ins.error) throw ins.error;
-    conv = ins.data;
+    if (ins.error?.code === '23505') {
+      // Duas mensagens chegaram juntas e a outra já criou a conversa: usa a mesma (nada de conversa duplicada)
+      conv = (await admin.from('conversations').select('id').eq('instance_id', instanceId).eq('contact_id', contact.id).maybeSingle()).data;
+      if (!conv) throw ins.error;
+    } else if (ins.error) throw ins.error;
+    else conv = ins.data;
   }
 
   const row = {

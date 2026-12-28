@@ -255,7 +255,7 @@ function sugest(el, content, id) {
   el.innerHTML = `<div class="mb-1.5">${head}</div>
     <div class="jea-sug-row">${data.items.map((it, i) => `
       <div class="jea-sug-card">
-        <a href="${esc(it.url)}" target="_blank" rel="noreferrer"><img src="${esc(it.url)}" alt="" loading="lazy" style="width:100%;height:128px;object-fit:cover;display:block"></a>
+        <a href="${esc(it.url)}" target="_blank" rel="noreferrer"><img src="${esc(it.url)}" alt="" loading="lazy" onerror="var c=this.closest('.jea-sug-card');if(c)c.remove()" style="width:100%;height:128px;object-fit:cover;display:block"></a>
         <div style="padding:6px;font-size:11px;line-height:1.3;color:#334155">
           <div style="font-weight:600;color:#0f172a">${esc(it.desc || 'Foto')}</div>
           <div>${it.price ? esc(it.caption) : 'sem valor na conversa'}${it.size ? ' · ' + esc(it.size) : ' · tam. não informado'}</div>

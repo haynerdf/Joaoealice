@@ -198,3 +198,12 @@ Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escon
 - No build (`N1` e `S1` em `assets/index-jea*.js`): fotos da conversa com `loading="lazy"` e altura reservada
   (`.jea-foto`, em `index.html`), então só baixam as que aparecem na tela. Ao trocar de conversa a tela vai direto ao fim,
   sem rolar por todas as fotos.
+
+## Auditoria de 28/12
+- Conversa duplicada (duas mensagens chegando juntas criavam duas conversas): 8 casos juntados; índice único
+  `conversations (contact_id, instance_id)` e o ingest reaproveita a conversa no erro 23505 (migração 015).
+- Fotos anteriores a 24/12 removidas do Storage (184 arquivos), das conversas e do catálogo de sugestões (131);
+  `history_cutoff` = 24/12. Cartão de sugestão esconde foto que não carrega.
+- Desempenho/acesso (migração 016): políticas com `(select auth.uid())`, índices em product_photos, e cadastro
+  ainda inativo não vê equipe, grupos nem endereço.
+- Robô: não pergunta idade para berço, roupeiro, guarda-roupa, cômoda e outros móveis de bebê.
