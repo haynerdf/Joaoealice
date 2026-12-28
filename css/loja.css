@@ -149,3 +149,14 @@ label.f input,label.f select,label.f textarea{min-height:46px;border-radius:12px
   dialog{padding:16px}
   .pc{grid-template-columns:72px minmax(0,1fr) auto;gap:10px}.pc img{width:72px;height:80px}
 }
+/* Cores do mesmo modelo em um só anúncio */
+.ncolors{display:block;font-size:13px;color:var(--muted)}
+.optlabel small{font-weight:400;color:var(--muted)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.sw{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 4px 6px;border:2px solid var(--line);border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:12px;line-height:1.2;text-align:center;cursor:pointer}
+.sw img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:8px}
+.sw picture{width:100%}
+.sw span{overflow-wrap:anywhere}
+.sw small{font-size:11px;color:var(--muted)}
+.sw.out img{opacity:.45}
+.sw[aria-pressed="true"]{border-color:var(--pink-d);box-shadow:0 0 0 2px var(--pink-s);font-weight:600}

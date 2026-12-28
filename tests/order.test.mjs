@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mixProducts, familyOf, spread } from "../js/order.js";
+import { mixProducts, familyOf, spread, onePerModel } from "../js/order.js";
 const mk = (cat, names) => names.map((name, i) => ({ id: `${cat}${i}`, cat, name }));
 const ninhos = mk("ninhos", Array.from({ length: 9 }, (_, i) => `NINHO PARA BEBÊ COR ${i}`));
 const moveis = mk("moveis", ["QUARTO THEO AREIA", "QUARTO THEO BRANCO", "QUARTO THEO ROSA", "QUARTO FLIP AREIA", "QUARTO FLIP BRANCO", "QUARTO OLLIE AREIA", "QUARTO OLLIE BRANCO"]);
@@ -16,4 +16,6 @@ assert.equal(familyOf({ name: "SAÍDA MATERNIDADE PRINCESA PINK" }), "princesa")
 assert.equal(mixProducts(ninhos).length, 9);
 assert.deepEqual(mixProducts([]), []);
 assert.deepEqual(spread([1, 1, 1, 2], (x) => x).length, 4);
+const cor = (id, model, soldOut = false, cat = "n") => ({ id, model, cat, soldOut });
+assert.deepEqual(onePerModel([cor("rosa", "Ninho", true), cor("azul", "ninho "), cor("a", ""), cor("b", ""), cor("x", "Ninho", false, "outra")]).map((p) => p.id), ["azul", "a", "b", "x"], "cores do mesmo modelo viram um anúncio, com uma cor disponível na capa");
 console.log("ordem da vitrine: ok");

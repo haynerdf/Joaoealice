@@ -13,6 +13,9 @@ const prods = [
   { ...base, id: 'roupeiro-boom', name: 'ROUPEIRO BOOM', setId: 'quarto-boom', img: 'imagens/roupeiro-boom-classic-branco.jpg' },
   { ...base, id: 'solta', name: 'PEÇA SEM CONJUNTO', price: 100, setId: 'nao-existe' },
   { ...base, id: 'poltrona', name: 'POLTRONA TESTE', price: 1599.99, cat: 'c3', pickupOnly: false, img: 'imagens/poltrona-rosa.jpg' },
+  { ...base, id: 'ninho-rosa', name: 'NINHO ROSA', model: 'Ninho', colors: 'Rosa', price: 219.99, cat: 'c4', pickupOnly: false, img: 'imagens/ninho-rose.jpg' },
+  { ...base, id: 'ninho-azul', name: 'NINHO AZUL', model: 'Ninho', colors: 'Azul', price: 219.99, cat: 'c4', pickupOnly: false, soldOut: true, img: 'imagens/ninho-marinho.jpg' },
+  { ...base, id: 'ninho-verde', name: 'NINHO VERDE', model: 'Ninho', colors: 'Verde', price: 219.99, cat: 'c4', pickupOnly: false, img: 'imagens/ninho-verde.jpg' },
 ];
 let order = null, fail = 0; const errors = [];
 const t = (n, ok) => { console.log(`${ok ? 'OK  ' : 'FALHA'} ${n}`); if (!ok) fail++; };
@@ -25,7 +28,7 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
     const ok = (d) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(d) });
     if (!u.startsWith(SB)) return r.fulfill({ status: 200, contentType: 'text/css', body: '' });
     if (u.includes('/settings')) return ok([{ id: 1, name: 'João e Alice Kids', whats: '5563999341818' }]);
-    if (u.includes('/categories')) return ok([{ id: 'c2', name: 'MOVEIS', order: 1, parent: null, pickupOnly: true }, { id: 'c3', name: 'POLTRONAS', order: 2, parent: null, pickupOnly: true }]);
+    if (u.includes('/categories')) return ok([{ id: 'c2', name: 'MOVEIS', order: 1, parent: null, pickupOnly: true }, { id: 'c3', name: 'POLTRONAS', order: 2, parent: null, pickupOnly: true }, { id: 'c4', name: 'NINHOS', order: 3, parent: null, pickupOnly: false }]);
     if (u.includes('/products')) return ok(prods);
     if (u.includes('/functions/v1/checkout') && body) {
       order = JSON.parse(body); const items = order.items.map((i) => { const p = prods.find((x) => x.id === i.id); return { ...i, name: p.name, ref: '', price: p.price }; });
@@ -34,10 +37,20 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
     return ok([]);
   });
   await pg.goto('http://localhost:8767/'); await pg.waitForSelector('#grid .p');
-  t('vitrine mostra o quarto, e não as peças dele', (await pg.locator('#grid .p').count()) === 3 && !(await pg.textContent('#grid')).includes('Berço Boom'));
+  t('vitrine mostra o quarto, e não as peças dele', (await pg.locator('#grid .p').count()) === 4 && !(await pg.textContent('#grid')).includes('Berço Boom'));
   t('peça de conjunto que não existe continua aparecendo', (await pg.textContent('#grid')).includes('Peça sem conjunto'));
   const card = norm(await pg.locator('#grid .p', { hasText: 'Quarto Boom' }).textContent());
   t('card do quarto: menor preço e botão de escolher', card.includes('Peças a partir de') && card.includes('R$ 1.899,99') && card.includes('Escolher peças'));
+  t('cores do mesmo modelo: um só anúncio', (await pg.locator('#grid .p', { hasText: 'Ninho' }).count()) === 1 && (await pg.textContent('#grid')).includes('3 cores'));
+  await pg.fill('#q', 'ninho verde'); t('busca pela cor abre a cor certa', (await pg.locator('#grid [data-open="ninho-verde"]').count()) > 0); await pg.fill('#q', '');
+  await pg.click('#grid [data-open="ninho-rosa"] >> nth=0'); await pg.waitForSelector('.swatches');
+  await pg.click('[data-sib="ninho-azul"]'); t('cor esgotada não pode ser comprada', await pg.isDisabled('#pdAdd'));
+  await pg.click('[data-sib="ninho-verde"]');
+  t('trocar a cor troca a foto e o nome', (await pg.getAttribute('.pdimg img', 'src')) === 'imagens/ninho-verde.jpg' && (await pg.textContent('.pdhead h3')) === 'Ninho verde');
+  if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '-cor.png' });
+  await pg.click('#pdAdd'); await pg.waitForSelector('#cartDlg[open]');
+  t('carrinho leva a cor escolhida', (await pg.textContent('#cartLines')).includes('cor Verde'));
+  await pg.click('#cartLines [data-rm]'); await pg.click('#cartClose');
   await pg.fill('#q', 'berço'); t('busca encontra a peça', (await pg.textContent('#grid')).includes('Berço Boom')); await pg.fill('#q', '');
   t('quarto na página inicial lista as peças', (await pg.locator('#roomPieces li').count()) === 3 && norm(await pg.textContent('#roomPieces')).includes('R$ 2.799,99'));
   await pg.click('#grid [data-open="quarto-boom"] >> nth=0'); await pg.waitForSelector('.pieces');

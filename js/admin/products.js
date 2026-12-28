@@ -40,7 +40,7 @@ function open(p, dup = false) {
   pending = null;
   const n = !p || dup;
   if (dup) p = { ...p, name: `${p.name} (cópia)`, ref: "", id: undefined };
-  p = p ?? { name: "", ref: "", cat: "", price: "", old_price: 0, price_cash: 0, installments: 0, set_id: "", sizes: "", sizes_out: "", colors: "", gender: "", pickup_only: false, is_new: false, last_units: false, video_url: "", stock: "", emoji: "", desc: "", featured: false, active: true, sold_out: false, weight_kg: 0.35, length_cm: 25, width_cm: 20, height_cm: 5, img: "" };
+  p = p ?? { name: "", ref: "", cat: "", price: "", old_price: 0, price_cash: 0, installments: 0, set_id: "", model: "", sizes: "", sizes_out: "", colors: "", gender: "", pickup_only: false, is_new: false, last_units: false, video_url: "", stock: "", emoji: "", desc: "", featured: false, active: true, sold_out: false, weight_kg: 0.35, length_cm: 25, width_cm: 20, height_cm: 5, img: "" };
   dlg.innerHTML = `<h3>${n ? "Novo produto" : "Editar produto"}</h3>
   <form id="pForm" class="form" novalidate>
     ${field("Nome", "name", p.name, "w required")}
@@ -55,6 +55,7 @@ function open(p, dup = false) {
     ${field("Tamanhos esgotados", "sizes_out", p.sizes_out, "w", "<small>Opcional. Os tamanhos aqui aparecem riscados e não podem ser comprados. Ex.: M,G</small>")}
     <label class="f">Para quem<select name="gender">${[["", "Não informar"], ["menina", "Menina"], ["menino", "Menino"], ["unissex", "Unissex / Enxoval"]].map(([v, t]) => `<option value="${v}"${p.gender === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     ${field("Cores", "colors", p.colors, "w", "<small>Opcional. Separe por vírgula. Ex.: Rosa, Azul, Branco. Para mostrar a bolinha colorida: Rosa:#f4a6c0, Azul:#7ec8e3</small>")}
+    ${field("Modelo (junta as cores)", "model", p.model || "", 'w maxlength="80"', "<small>Opcional. Produtos com o mesmo modelo e a mesma categoria viram um só anúncio, e o cliente escolhe a cor. Ex.: Ninho para bebê</small>")}
     <label class="f w">Descrição<textarea name="desc">${esc(p.desc)}</textarea></label>
     <div class="w"><div class="imgbox"><img id="pImg" alt="" ${p.img ? `src="${esc(thumbUrl(p))}"` : "hidden"}>
       <label class="f" style="flex:1">Foto<input type="file" id="pFile" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG ou WEBP. O painel reduz e otimiza sozinho.</small></label></div></div>
@@ -101,7 +102,7 @@ function open(p, dup = false) {
       desc: g("desc").trim(), price: num(g("price")), old_price: num(g("old_price")) || 0,
       price_cash: num(g("price_cash")) || 0, installments: Math.floor(num(g("installments"))) || 0, set_id: g("set_id"),
       weight_kg: num(g("weight_kg")), length_cm: num(g("length_cm")), width_cm: num(g("width_cm")), height_cm: num(g("height_cm")),
-      sizes_out: g("sizes_out").split(",").map((s) => s.trim()).filter(Boolean).join(","), gender: g("gender"),
+      sizes_out: g("sizes_out").split(",").map((s) => s.trim()).filter(Boolean).join(","), gender: g("gender"), model: g("model").trim(),
       pickup_only: f.pickup_only.checked, is_new: f.is_new.checked, last_units: f.last_units.checked,
       active: f.active.checked, featured: f.featured.checked, sold_out: f.sold_out.checked,
     };

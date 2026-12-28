@@ -9,7 +9,7 @@ import { pickupUnits, HOME, homeDelivery } from "./units.js";
 import { cartIcon, userIcon, waIcon, igIcon, ytIcon } from "./icons.js";
 import { initCheckout, openCheckout, hasSavedCustomer } from "./checkout.js";
 import { pictureHtml, hasImg } from "./media.js";
-import { mixProducts, familyOf } from "./order.js";
+import { mixProducts, familyOf, modelKey, onePerModel } from "./order.js";
 import { buildDepts, deptOf, niceName, matches } from "./depts.js";
 import { showProduct, clearProduct, productFromHash } from "./seo.js";
 
@@ -85,6 +85,9 @@ const colorsOf = (p) => String(p.colors || "").split(",").map((c) => c.trim()).f
   const [name, hex] = c.split(":").map((x) => x.trim());
   return { name, hex: /^#[0-9a-fA-F]{3,6}$/.test(hex || "") ? hex : "" };
 });
+/** Todas as cores do mesmo modelo (inclui o próprio produto). */
+const siblingsOf = (p) => (p.model ? products.filter((x) => modelKey(x) === modelKey(p)) : [p]);
+const colorLabel = (p) => colorsOf(p)[0]?.name || niceName(p.name);
 let favs = new Set((storage.get(STORAGE_KEYS.fav, []) || []).map(String));
 let showFav = false;
 const saveFavs = () => storage.set(STORAGE_KEYS.fav, [...favs]);
@@ -203,16 +206,18 @@ const cardTag = (p) => {
   const [cls, txt] = p.soldOut ? ["", "Esgotado"] : off >= 5 ? ["off", `-${off}%`] : left ? ["scarce", left === 1 ? "Resta 1" : `Restam ${left}`] : p.lastUnits ? ["last", "Últimas peças"] : [];
   return txt ? `<span class="ctag ${cls}">${txt}</span>` : "";
 };
-const cardHtml = (p, i, { eager = false } = {}) => {
-  const name = esc(niceName(p.name)), sets = piecesOf(p).length > 0;
+const cardHtml = (p, i, { eager = false, solo = false } = {}) => {
+  const nColors = solo ? 1 : siblingsOf(p).length;
+  const name = esc(niceName(nColors > 1 ? p.model : p.name)), sets = piecesOf(p).length > 0;
   return `<article class="p${p.soldOut ? " out" : ""}">
         ${favBtn(p.id)}
         <button class="ph" data-open="${esc(p.id)}" aria-label="Ver ${name}">
           ${hasImg(p) ? pictureHtml(p, { sizes: "(min-width:900px) 290px, (min-width:640px) 33vw, 50vw", priority: i === 0 && eager, eager: eager && i < 2 }) : `<span aria-hidden="true">${esc(p.emoji || "🧸")}</span>`}
-          ${cardTag(p)}
+          ${nColors > 1 && stockLeft(p) ? "" : cardTag(p)}
         </button>
         <div class="in">
           <h3 class="nm"><button class="linkbtn" data-open="${esc(p.id)}">${name}</button></h3>
+          ${nColors > 1 ? `<small class="ncolors">${nColors} cores</small>` : ""}
           ${p.ref ? `<div class="rf">Ref: ${esc(p.ref)}</div>` : ""}
           ${ratingHtml(p)}
           ${priceHtml(p)}
@@ -232,11 +237,11 @@ function renderHome() {
   $("#cats").innerHTML = depts.map((d) => {
     const inStock = d.items.filter((p) => hasImg(p) && !p.soldOut);
     const pic = d.items.find((p) => p.id === d.photo && hasImg(p)) || inStock.find((p) => p.featured) || inStock[0] || d.items.find(hasImg);
-    const n = d.items.filter((p) => !isPiece(p)).length;
+    const n = onePerModel(d.items.filter((p) => !isPiece(p))).length;
     return `<button type="button" data-c="${esc(d.key)}"><span class="cph">${pic ? pictureHtml({ ...pic, name: "" }, { sizes: "(min-width:900px) 160px, 92px", eager: true, w: 160, h: 160 }) : ""}</span>${esc(d.name)}<small>${n} ${n === 1 ? "opção" : "opções"}</small></button>`;
   }).join("");
   // "Mais desejados": inclui peças de quarto marcadas como destaque
-  const hot = mixProducts(products.filter((p) => p.featured && !p.soldOut)).slice(0, 20);
+  const hot = mixProducts(onePerModel(products.filter((p) => p.featured && !p.soldOut))).slice(0, 20);
   $("#hot").hidden = hot.length < 2;
   $("#hotGrid").innerHTML = hot.length < 2 ? "" : hot.map((p, i) => cardHtml(p, i)).join("");
   renderRooms();
@@ -272,20 +277,20 @@ function renderSaidas() {
   const has = (g) => items.some((p) => p.gender === g);
   $("#saiGen").hidden = !(has("menina") && has("menino"));
   $("#saiGen").innerHTML = [["", "Todas"], ["menina", "Menina"], ["menino", "Menino"]].map(([g, t]) => `<button type="button" class="chip" data-gen="${g}" aria-pressed="${g === gen}">${t}</button>`).join("");
-  $("#saiGrid").innerHTML = items.filter((p) => !gen || p.gender === gen).map((p, i) => cardHtml(p, i)).join("");
+  $("#saiGrid").innerHTML = onePerModel(items.filter((p) => !gen || p.gender === gen)).map((p, i) => cardHtml(p, i)).join("");
 }
 
 function renderGrid() {
   const t = query(), d = depts.find((x) => x.key === activeCat);
   const from = !t && !showFav && d ? d.items : products; // a busca procura na loja toda, inclusive peças de quarto
   const found = from.filter((p) => (showFav ? favs.has(p.id) : t || !isPiece(p)) && (!t || matches(p, t)));
-  const list = t || showFav ? found : mixProducts(found); // busca e favoritos mantêm a ordem normal
+  const list = showFav ? found : t ? onePerModel(found) : mixProducts(onePerModel(found)); // busca e favoritos mantêm a ordem normal
   $("#home").hidden = !!t || showFav || !!d;
   $("#ttl").textContent = showFav ? "Meus favoritos" : t ? "Resultado da busca" : d ? d.name : "Todos os produtos";
   renderFavCount();
   $("#num").textContent = `${list.length} ${list.length === 1 ? "produto" : "produtos"}`;
   $("#grid").innerHTML = list.length
-    ? list.slice(0, show).map((p, i) => cardHtml(p, i, { eager: !!d || !!t })).join("")
+    ? list.slice(0, show).map((p, i) => cardHtml(p, i, { eager: !!d || !!t, solo: showFav })).join("")
     : `<div class="empty">${showFav ? "Você ainda não favoritou nenhum produto. Toque no ♥ de um produto para guardá-lo aqui." : "Nenhum produto encontrado. Tente outra palavra ou chame a loja no WhatsApp."}</div>`;
   $("#more").hidden = list.length <= show;
 }
@@ -308,7 +313,7 @@ function openProduct(id) {
   if (out.has(selectedSize[p.id])) delete selectedSize[p.id];
   const colors = colorsOf(p);
   if (colors.length === 1) selectedColor[p.id] = colors[0].name;
-  const pieces = piecesOf(p);
+  const pieces = piecesOf(p), sibs = siblingsOf(p);
   const hasGuide = sizes.length > 0 && guideRows().length >= 2;
   const dlg = $("#prodDlg");
   dlg.innerHTML = `
@@ -325,7 +330,8 @@ function openProduct(id) {
         ${stockLeft(p) ? `<p class="scarcetxt">${stockLeft(p) > 1 ? `Restam só ${stockLeft(p)} unidades` : "Resta só 1 unidade"} na loja.</p>` : ""}
         ${videoHtml(p)}
         ${pieces.length ? piecesHtml(pieces) : ""}
-        ${colors.length && !(pieces.length && !(p.price > 0)) ? `<div class="optlabel">Cor: <b id="colorName">${esc(selectedColor[p.id] || "escolha")}</b></div><div class="colors" role="group" aria-label="Cor">${colors.map((c) => `<button type="button" class="cl${c.hex ? "" : " txt"}" data-color="${esc(c.name)}" aria-pressed="${selectedColor[p.id] === c.name}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${c.hex ? `<i style="background:${esc(c.hex)}"></i>` : `<span>${esc(c.name)}</span>`}</button>`).join("")}</div>` : ""}
+        ${sibs.length > 1 ? `<div class="optlabel">Cor: <b>${esc(colorLabel(p))}</b> <small>${sibs.length} opções</small></div><div class="swatches" role="group" aria-label="Escolha a cor">${sibs.map((x) => `<button type="button" class="sw${x.soldOut ? " out" : ""}" data-sib="${esc(x.id)}" aria-pressed="${x === p}">${hasImg(x) ? pictureHtml({ ...x, name: "" }, { sizes: "72px", w: 72, h: 90 }) : ""}<span>${esc(colorLabel(x))}</span>${x.soldOut ? "<small>Esgotado</small>" : ""}</button>`).join("")}</div>` : ""}
+        ${sibs.length < 2 && colors.length && !(pieces.length && !(p.price > 0)) ? `<div class="optlabel">Cor: <b id="colorName">${esc(selectedColor[p.id] || "escolha")}</b></div><div class="colors" role="group" aria-label="Cor">${colors.map((c) => `<button type="button" class="cl${c.hex ? "" : " txt"}" data-color="${esc(c.name)}" aria-pressed="${selectedColor[p.id] === c.name}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${c.hex ? `<i style="background:${esc(c.hex)}"></i>` : `<span>${esc(c.name)}</span>`}</button>`).join("")}</div>` : ""}
         ${sizes.length ? `<div class="optlabel">Tamanho${hasGuide ? ' <button type="button" class="linkbtn guidebtn" data-guide>Guia de medidas</button>' : ""}</div><div class="sizes" role="group" aria-label="Tamanho">${sizes.map((z) => out.has(z) ? `<button class="sz out" disabled aria-label="Tamanho ${esc(z)} esgotado" title="Esgotado">${esc(z)}</button>` : `<button class="sz" data-z="${esc(z)}" aria-pressed="${selectedSize[p.id] === z}">${esc(z)}</button>`).join("")}</div>` : ""}
         <p class="formerr" id="pdErr" role="alert" hidden></p>
         ${p.price > 0 || p.soldOut
@@ -393,6 +399,7 @@ function openProduct(id) {
         ? `<iframe src="${esc(src)}" title="Vídeo do produto" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
         : `<video src="${esc(src)}" controls playsinline autoplay preload="none"></video>`;
     }
+    else if (b.dataset.sib) { if (b.dataset.sib !== p.id) { openProduct(b.dataset.sib); dlg.querySelector('.sw[aria-pressed="true"]')?.focus({ preventScroll: true }); } }
     else if (b.dataset.guide !== undefined) openGuide(selectedSize[p.id]);
     else if (b.dataset.color) { selectedColor[p.id] = b.dataset.color; $("#pdErr").hidden = true; $("#colorName").textContent = b.dataset.color; dlg.querySelectorAll(".cl").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.color === b.dataset.color))); }
     else if (b.id === "rvOpen") { $("#rvForm").hidden = false; b.hidden = true; $("#rvForm [name=rvnome]").focus(); }
@@ -419,7 +426,7 @@ function openProduct(id) {
   };
   dlg.addEventListener("close", () => { unsubProd?.(); unsubProd = null; clearProduct(pageTitle()); }, { once: true });
   showProduct({ ...p, name: niceName(p.name) }, settings.name);
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
 }
 
 // ---------- Carrinho ----------

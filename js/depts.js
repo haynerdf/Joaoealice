@@ -14,7 +14,7 @@ export function niceName(name) {
 
 /** Busca sem acento e com palavras em qualquer ordem ("berco", "saida rosa"). */
 export function matches(p, query) {
-  const text = plain(`${p.name} ${p.ref || ""} ${p.desc || ""}`);
+  const text = plain(`${p.name} ${p.ref || ""} ${p.model || ""} ${p.colors || ""} ${p.desc || ""}`);
   return plain(query).split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }
 

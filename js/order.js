@@ -35,3 +35,12 @@ export function mixProducts(list) {
   const inside = [...cats.values()].flatMap((g) => spread(g, familyOf));
   return cats.size > 1 ? spread(inside, (p) => p.cat) : inside;
 }
+
+/** Cores do mesmo produto: mesmo "modelo" na mesma categoria. Sem modelo, cada produto é um anúncio. */
+export const modelKey = (p) => { const m = String(p.model || "").trim().toLowerCase(); return m ? `${p.cat}|${m}` : `#${p.id}`; };
+/** Um anúncio por modelo, na ordem da lista; mostra a primeira cor que não esteja esgotada. */
+export function onePerModel(list) {
+  const m = new Map();
+  for (const p of list) { const k = modelKey(p), cur = m.get(k); if (!cur || (cur.soldOut && !p.soldOut)) m.set(k, p); }
+  return [...m.values()];
+}
