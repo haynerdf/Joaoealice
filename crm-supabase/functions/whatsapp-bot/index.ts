@@ -116,10 +116,12 @@ Deno.serve(async (req) => {
   const { data: sess } = await admin.from('bot_sessions').select('*').eq('conversation_id', convId).maybeSingle();
   const since = new Date(Date.now() - HOURS_24).toISOString();
   const { data: msgs } = await admin.from('messages')
-    .select('id, sender_type, agent_id, content, media_type, external_id, created_at')
+    .select('id, sender_type, agent_id, content, media_type, external_id, created_at, transcript')
     .eq('conversation_id', convId).is('deleted_at', null).neq('sender_type', 'internal_note')
     .gte('created_at', since).order('created_at', { ascending: true });
   const list = msgs ?? [];
+  // Áudio transcrito: o robô lê o que o cliente falou
+  for (const m of list as any[]) if (m.transcript) m.content = m.transcript;
   const last = list[list.length - 1];
   if (!last || last.sender_type !== 'customer') return out({ skip: 'última mensagem não é do cliente' });
   if (body.external_id && last.external_id !== body.external_id && !dry) return out({ skip: 'chegou mensagem mais nova' });

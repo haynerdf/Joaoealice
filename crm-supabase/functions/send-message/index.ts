@@ -152,6 +152,28 @@ Deno.serve(async (req) => {
     return json({ ok: true, message: msg });
   }
 
+  // Reagir com emoji a uma mensagem (como no WhatsApp). emoji vazio tira a reação.
+  if (action === 'react') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const { data: m } = await userClient.from('messages')
+      .select('id, conversation_id, sender_type, external_id, conversations(whatsapp_instances(api_instance_key), contacts(is_group))')
+      .eq('id', body.messageId).maybeSingle();
+    const name = (m as any)?.conversations?.whatsapp_instances?.api_instance_key;
+    if (!m || !name) return json({ ok: false, error: 'Mensagem sem permissão' }, 403);
+    if (!m.external_id) return json({ ok: false, error: 'Esta mensagem não veio do WhatsApp' }, 400);
+    if ((m as any).conversations?.contacts?.is_group) return json({ ok: false, error: 'Reação em grupo não é feita pela central' }, 400);
+    const to = await destination(m.conversation_id, '');
+    const remoteJid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
+    const id = String(m.external_id).replace(/~[0-9a-f]{8}$/, ''); // cópia de mensagem entre números da loja
+    const reaction = typeof body.emoji === 'string' ? body.emoji.slice(0, 8) : '';
+    const r = await evo(`/message/sendReaction/${name}`, 'POST', { key: { remoteJid, fromMe: m.sender_type === 'agent', id }, reaction });
+    if (!r.ok) {
+      console.error('react error', r.status, JSON.stringify(r.data).slice(0, 300));
+      return json({ ok: false, error: `Falha no WhatsApp (${r.status})` }, 502);
+    }
+    return json({ ok: true });
+  }
+
   // Encaminhar o comprovante (foto ou PDF) que o cliente mandou para o grupo "Comprovante"
   if (action === 'forward') {
     if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });

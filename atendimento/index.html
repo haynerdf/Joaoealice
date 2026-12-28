@@ -118,6 +118,11 @@
       /* Logo oficial no topo e na tela de entrar */
       /* Foto de perfil do cliente por cima das iniciais */
       .jea-av-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:999px; }
+      /* Celular: toque longo abre o menu da mensagem e arrastar → responde; some os botõezinhos laterais */
+      @media (hover: none) {
+        .jea-msg .jea-del, .jea-msg .jea-rep, .jea-msg .jea-fwd { display: none !important; }
+        .jea-msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      }
       /* Painel do cliente: nome e telefone maiores */
       .jea-pn-name { font-size: 19px !important; line-height: 1.25 !important; }
       .jea-pn-phone { font-size: 16px !important; }

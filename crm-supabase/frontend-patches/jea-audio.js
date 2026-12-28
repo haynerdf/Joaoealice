@@ -240,6 +240,7 @@ function accessToken() {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function sugest(el, content, id) {
+  if (String(content).includes('[[jea-follow:')) return followup(el, content);
   if (!el || el.dataset.jeaSug === id) return;
   el.dataset.jeaSug = id;
   const m = String(content).match(/\[\[jea-sug:([A-Za-z0-9+/=]+)\]\]/);
@@ -1006,4 +1007,156 @@ function forward(m, anchor) {
   };
 }
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation, forward };
+/* ------------------------------------------------------------------ menu da mensagem (toque longo) + arrastar para responder */
+const VIDEO_RE = /\.(mp4|mov|m4v|3gp|webm)(\?|$)/i;
+function msgText(m) {
+  return String(m.content ?? '').replace(/^↩️ [^\n]*\n?/, '').replace(/^👥 [^:]*:\s*/, '').trim();
+}
+async function react(m, emoji) {
+  const res = await fetch(`${SB_URL}/functions/v1/send-message`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+    body: JSON.stringify({ action: 'react', messageId: m.id, emoji }),
+  }).then((x) => x.json()).catch(() => ({ ok: false }));
+  toast(res.ok ? `Reação ${emoji} enviada` : `Não foi possível reagir: ${res.error ?? 'tente de novo'}`, res.ok ? 1800 : 5000);
+}
+function closeMenu() { document.querySelectorAll('.jea-mmenu, .jea-mmenu-bg').forEach((x) => x.remove()); }
+function msgMenu(el, m) {
+  closeMenu();
+  const note = m.sender_type === 'internal_note';
+  const cust = m.sender_type === 'customer';
+  const canReact = !note && !!m.external_id && !String(m.content ?? '').startsWith('👥');
+  const canFwd = cust && m.media_url && (m.media_type === 'image' || m.media_type === 'document') && !VIDEO_RE.test(m.media_url);
+  const text = m.transcript || msgText(m);
+  const items = [];
+  if (!note) items.push(['↩️', 'Responder', () => reply(m)]);
+  if (text && !/^(Foto|Vídeo|Áudio|Figurinha)$/.test(text)) items.push(['📋', 'Copiar texto', async () => {
+    try { await navigator.clipboard.writeText(text); toast('Texto copiado', 1500); } catch { toast('Não foi possível copiar', 3000); }
+  }]);
+  if (m.media_type === 'image' && m.media_url) items.push(['🔍', 'Ver foto', () => openPhoto(m.media_url)]);
+  if (canFwd) items.push(['🧾', 'Encaminhar comprovante', () => forward(m, el)]);
+  if (!m.id.startsWith('tmp-') && window.jeaApagarMensagem) items.push(['🗑️', 'Apagar', () => window.jeaApagarMensagem(m), '#dc2626']);
+
+  const bg = document.createElement('div');
+  bg.className = 'jea-mmenu-bg';
+  bg.style.cssText = 'position:fixed;inset:0;z-index:9997;background:rgba(15,23,42,.25)';
+  const openedAt = Date.now();
+  bg.onclick = () => { if (Date.now() - openedAt > 450) closeMenu(); }; // o dedo soltando não fecha o menu
+  const box = document.createElement('div');
+  box.className = 'jea-mmenu';
+  box.style.cssText = 'position:fixed;z-index:9998;width:250px;background:#fff;border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.22);overflow:hidden;font-size:15px;color:#0f172a';
+  box.innerHTML = (canReact ? `<div style="display:flex;justify-content:space-around;padding:8px 6px;border-bottom:1px solid #f1f5f9">${['❤️', '👍', '😂', '😮', '🙏', '🥰'].map((e) => `<button type="button" data-e="${e}" style="font-size:24px;line-height:30px;width:36px;border-radius:999px">${e}</button>`).join('')}</div>` : '') +
+    items.map(([ic, label, , color], i) => `<button type="button" data-i="${i}" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 16px;${i ? 'border-top:1px solid #f8fafc;' : ''}${color ? `color:${color};` : ''}"><span style="width:22px;text-align:center">${ic}</span>${label}</button>`).join('');
+  box.onclick = (ev) => {
+    const e = ev.target.closest('[data-e]')?.dataset.e;
+    const i = ev.target.closest('[data-i]')?.dataset.i;
+    if (!e && i == null) return;
+    closeMenu();
+    if (e) react(m, e); else items[+i][2]();
+  };
+  document.body.append(bg, box);
+  const r = el.getBoundingClientRect();
+  const h = box.offsetHeight, w = 250;
+  const left = Math.max(8, Math.min(innerWidth - w - 8, m.sender_type === 'agent' ? r.right - w : r.left));
+  let top = r.bottom + 8;
+  if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  box.style.left = left + 'px'; box.style.top = top + 'px';
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch { /* */ }
+}
+(function bubbleGestures() {
+  let st = null; // { el, m, x0, y0, timer, mode, dx }
+  const skip = (t) => t.closest('button, a, audio, video, input, textarea, .jea-sug-card, .jea-st, [contenteditable]');
+  const reset = (el) => { if (!el) return; el.style.transition = 'transform .18s'; el.style.transform = ''; setTimeout(() => { el.style.transition = ''; }, 200); };
+  const blockClick = (el) => {
+    const b = (e) => { e.stopPropagation(); e.preventDefault(); };
+    el.addEventListener('click', b, { capture: true, once: true });
+    setTimeout(() => el.removeEventListener('click', b, { capture: true }), 500);
+  };
+  document.addEventListener('touchstart', (e) => {
+    const el = e.target.closest?.('.jea-msg');
+    if (!el || !el._jeaMsg || e.touches.length !== 1) return;
+    const m = el._jeaMsg;
+    st = { el, m, x0: e.touches[0].clientX, y0: e.touches[0].clientY, mode: null, dx: 0, onCtl: !!skip(e.target) };
+    st.timer = setTimeout(() => {
+      if (!st || st.mode) return;
+      st.mode = 'menu';
+      blockClick(el);
+      msgMenu(el, m);
+    }, 480);
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!st) return;
+    const dx = e.touches[0].clientX - st.x0, dy = e.touches[0].clientY - st.y0;
+    if (!st.mode) {
+      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(st.timer);
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { st = null; return; } // rolando a conversa
+      if (dx > 14 && !st.onCtl && st.m.sender_type !== 'internal_note') { st.mode = 'swipe'; st.el.style.transition = 'none'; }
+      else return;
+    }
+    if (st.mode !== 'swipe') return;
+    e.preventDefault();
+    st.dx = Math.max(0, Math.min(80, dx));
+    st.el.style.transform = `translateX(${st.dx}px)`;
+    if (st.dx >= 60 && !st.buzz) { st.buzz = true; if (navigator.vibrate) try { navigator.vibrate(10); } catch { /* */ } }
+  }, { passive: false });
+  const end = () => {
+    if (!st) return;
+    clearTimeout(st.timer);
+    if (st.mode === 'swipe') {
+      const { el, m, dx } = st;
+      reset(el);
+      blockClick(el);
+      if (dx >= 60) reply(m);
+    }
+    st = null;
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', () => { if (st) { clearTimeout(st.timer); if (st.mode === 'swipe') reset(st.el); } st = null; });
+  // Computador: botão direito abre o mesmo menu
+  document.addEventListener('contextmenu', (e) => {
+    if (document.querySelector('.jea-mmenu')) { e.preventDefault(); return; } // já aberto pelo toque longo
+    const el = e.target.closest?.('.jea-msg');
+    if (!el || !el._jeaMsg || e.target.closest('a, audio, video, input, textarea')) return;
+    e.preventDefault();
+    msgMenu(el, el._jeaMsg);
+  });
+})();
+
+/* ------------------------------------------------------------------ lembrete de cliente parado */
+function followup(el, content) {
+  if (!el || el.dataset.ready === content) return;
+  el.dataset.ready = content;
+  const m = String(content).match(/\[\[jea-follow:([A-Za-z0-9+/=]+)\]\]/);
+  const head = String(content).replace(/\[\[jea-follow:[^\]]*\]\]/, '').trim();
+  let data = null;
+  try { data = m ? JSON.parse(decodeURIComponent(escape(atob(m[1])))) : null; } catch { /* */ }
+  el.className = 'text-sm text-amber-900';
+  if (!data) { el.textContent = head; return; }
+  el.innerHTML = `<div class="whitespace-pre-wrap">${esc(head)}</div>
+    <div style="margin-top:8px;font-size:11px;font-weight:600;color:#92400e">Mensagem sugerida (pode editar):</div>
+    <textarea rows="3" style="margin-top:3px;width:100%;border:1px solid #fcd34d;border-radius:8px;padding:6px 8px;font-size:16px;background:#fff;color:#0f172a;resize:vertical">${esc(data.text)}</textarea>
+    <div style="display:flex;gap:8px;margin-top:6px"><button type="button" data-send style="flex:1;padding:8px;border-radius:8px;background:#059669;color:#fff;font-weight:600;font-size:13px">✉️ Enviar lembrete</button></div>`;
+  const ta = el.querySelector('textarea'), b = el.querySelector('[data-send]');
+  let armed = false;
+  b.onclick = async () => {
+    if (!armed) { armed = true; b.textContent = 'Toque de novo para enviar'; b.style.background = '#d97706'; setTimeout(() => { if (armed && !b.disabled) { armed = false; b.textContent = '✉️ Enviar lembrete'; b.style.background = '#059669'; } }, 4000); return; }
+    const text = ta.value.trim();
+    if (!text) return;
+    b.disabled = true; b.textContent = 'Enviando…';
+    try {
+      const r = await fetch(`${SB_URL}/functions/v1/send-message`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+        body: JSON.stringify({ action: 'send', instanceKey: data.inst, phone: String(data.phone || '').replace(/\D/g, ''), conversationId: data.conv, content: text }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || `erro ${r.status}`);
+      b.textContent = 'Lembrete enviado ✓'; b.style.background = '#64748b'; ta.disabled = true;
+      if (window.jeaRefresh) setTimeout(() => { try { window.jeaRefresh(); } catch { /* */ } }, 800);
+    } catch (e) {
+      b.disabled = false; armed = false; b.style.background = '#ef4444'; b.textContent = 'Falhou — tentar de novo';
+    }
+  };
+}
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation, forward, msgMenu, react, followup };

@@ -218,3 +218,14 @@ Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escon
   (sem texto próprio vira "🗑️ Mídia apagada (mais de 60 dias)"). Protege `avatars/` e arquivo ainda usado por
   mensagem mais nova; apaga também arquivos órfãos e fotos antigas do catálogo. Teste: `{dry:true}` (migração 017).
 - Vídeo (.mp4/.mov…, gravado como `document`) agora toca na conversa (`<video>` no bundle).
+
+## Menu, reações, comprovante, lembrete e transcrição (28/12)
+- Celular: toque longo no balão → menu (reagir ❤️👍😂😮🙏🥰, responder, copiar, ver foto, encaminhar comprovante,
+  apagar); arrastar o balão → responde marcando. Computador: botão direito. Reação: `send-message {action:'react'}`.
+- `receipt-check`: o webhook chama a cada foto/PDF de cliente; a IA (Claude Haiku) diz se é comprovante e lê valor,
+  recebedor, data, ID; nota interna com ✅/⚠️ (recebedor = `loja_recebedor`, ID repetido em `payment_receipts`).
+- `follow-up` (pg_cron 15 min, 8h–20h): loja falou por último há 3–20 h e o cliente vinha conversando → nota
+  `⏰ … [[jea-follow:…]]` com mensagem sugerida editável e botão "Enviar lembrete" (dois toques) + push
+  (`push-notify {action:'custom'}`). Nunca envia sozinho; 1 por conversa a cada 24 h.
+- `audio-transcribe`: áudio de cliente → transcrição em `messages.transcript` (segredo GROQ_API_KEY ou OPENAI_API_KEY),
+  aparece embaixo do áudio; depois chama robô e sugestão (o robô lê a transcrição). Sem chave, só repassa.

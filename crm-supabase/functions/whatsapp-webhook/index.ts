@@ -85,11 +85,23 @@ Deno.serve(async (req) => {
     const d = Array.isArray(body.data) ? body.data[0] : body.data;
     if (result.handled === 'message' && !d?.key?.fromMe && !result.group && 'conversation_id' in result) {
       const payload = { conversation_id: String(result.conversation_id), external_id: String(result.external_id ?? d?.key?.id ?? '') };
+      const msg = d?.message ?? {};
+      const isAudio = !!(msg.audioMessage || msg.pttMessage);
+      const isFile = !!(msg.imageMessage || msg.documentMessage || msg.documentWithCaptionMessage);
+      if (isAudio) {
+        // Áudio: transcreve primeiro; a função de transcrição chama o robô e a sugestão de fotos depois
+        // @ts-ignore EdgeRuntime existe no Supabase
+        EdgeRuntime.waitUntil(callFn('audio-transcribe', payload));
+      } else {
+        // @ts-ignore EdgeRuntime existe no Supabase
+        if (instance.bot_enabled) EdgeRuntime.waitUntil(callFn('whatsapp-bot', payload));
+        // Sugestão de foto para a atendente (nota interna; nunca envia ao cliente)
+        // @ts-ignore EdgeRuntime existe no Supabase
+        if (instance.suggest_enabled) EdgeRuntime.waitUntil(callFn('photo-catalog', { action: 'suggest', ...payload }));
+      }
+      // Foto/PDF: confere se é comprovante de pagamento (nota interna com valor e recebedor)
       // @ts-ignore EdgeRuntime existe no Supabase
-      if (instance.bot_enabled) EdgeRuntime.waitUntil(callFn('whatsapp-bot', payload));
-      // Sugestão de foto para a atendente (nota interna; nunca envia ao cliente)
-      // @ts-ignore EdgeRuntime existe no Supabase
-      if (instance.suggest_enabled) EdgeRuntime.waitUntil(callFn('photo-catalog', { action: 'suggest', ...payload }));
+      if (isFile) EdgeRuntime.waitUntil(callFn('receipt-check', payload));
       // Notificação no celular da equipe (Web Push)
       // @ts-ignore EdgeRuntime existe no Supabase
       EdgeRuntime.waitUntil(callFn('push-notify', { action: 'notify', ...payload }));

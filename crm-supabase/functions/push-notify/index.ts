@@ -85,6 +85,19 @@ Deno.serve(async (req) => {
       return json({ ok: true, ...r });
     }
 
+    // Aviso da própria central (ex.: lembrete de cliente parado): mesmo público da conversa
+    if (action === 'custom') {
+      if (!(await isInternalCall(admin, req))) return json({ ok: false }, 401);
+      const convId = String(body.conversation_id ?? '');
+      const { data: conv } = await admin.from('conversations').select('id, instance_id, assigned_agent_id').eq('id', convId).maybeSingle();
+      if (!conv) return json({ ok: true, skip: 'sem conversa' });
+      const { data: team } = await admin.from('profiles').select('id, role, assigned_instance_id').eq('active', true);
+      const sees = (p: any) => p.role === 'admin' || !p.assigned_instance_id || p.assigned_instance_id === conv.instance_id;
+      const targets = (team ?? []).filter((p) => sees(p) && (!conv.assigned_agent_id || p.role === 'admin' || p.id === conv.assigned_agent_id)).map((p) => p.id);
+      const r = await sendTo(targets, { title: String(body.title ?? 'João e Alice Kids').slice(0, 80), body: String(body.body ?? '').slice(0, 160), tag: `jea-aviso-${convId}`, url: `./?conversa=${convId}` });
+      return json({ ok: true, ...r });
+    }
+
     if (action === 'notify') {
       if (!(await isInternalCall(admin, req))) return json({ ok: false }, 401);
       const convId = String(body.conversation_id ?? '');
