@@ -165,3 +165,13 @@ no banco apareciam vazias. No build (`atendimento/assets/index-jea*.js`):
 - abrir uma conversa busca o histórico dela (`jeaMsgs`);
 - `jeaDesde` (22/12/2026 00:00 em Palmas) é a data de início: conversas e mensagens anteriores não aparecem na tela,
   a pedido do dono. Nada é apagado do banco; para mudar, altere essa data.
+
+## Conversa só de quem assumiu (28/12)
+Migração `011_conversa_so_de_quem_assumiu.sql`. A regra vale no banco (RLS), não só na tela:
+- conversa **em atendimento ou finalizada** por um vendedor só é lida por ele e pelos gerentes (`profiles.role = 'admin'`);
+- continuam visíveis para todos que enxergam o número: sem atendente, `aguardando` (inclusive quando o cliente volta
+  depois de finalizada), assumida por gerente, de vendedor desativado, e grupos de stories;
+- `transferir_atendimento` troca o atendente e grava a nota junto (quem transfere deixa de ver a conversa);
+- no build, `jeaEsconder` pergunta a cada 5 s quais conversas saíram (`conversas_ocultas`, só ids) e tira da tela;
+  antes de enviar, `jeaPode` confere se outro vendedor não assumiu.
+A regra é por **login**: duas pessoas no mesmo login veem as mesmas conversas.
