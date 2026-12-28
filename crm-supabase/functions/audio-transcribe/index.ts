@@ -22,8 +22,16 @@ async function transcribe(bytes: Uint8Array, mime: string): Promise<string | nul
   fd.append('model', prov.model);
   fd.append('language', 'pt');
   fd.append('response_format', 'json');
-  const r = await fetch(prov.url, { method: 'POST', headers: { Authorization: `Bearer ${prov.key}` }, body: fd });
-  const j = await r.json().catch(() => null);
+  // Limite por minuto do plano gratuito: espera e tenta de novo (até 3 vezes)
+  let r: Response | null = null, j: any = null;
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    r = await fetch(prov.url, { method: 'POST', headers: { Authorization: `Bearer ${prov.key}` }, body: fd });
+    j = await r.json().catch(() => null);
+    if (r.status !== 429) break;
+    const wait = Math.min(25, Number(r.headers.get('retry-after')) || 8 * (tentativa + 1));
+    await new Promise((ok) => setTimeout(ok, wait * 1000));
+  }
+  if (!r) return null;
   if (!r.ok) throw new Error(`transcrição ${r.status}: ${JSON.stringify(j).slice(0, 200)}`);
   return String(j?.text ?? '').trim() || null;
 }
