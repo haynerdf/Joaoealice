@@ -185,3 +185,5 @@ A−/A+ muda o tamanho. Substituiu o campo de legenda embaixo da foto (PR 4), a 
 Migração `012_grupo_fotos_produtos.sql`. Os três números participam do grupo, mas ele está liberado em `whatsapp_groups`
 só no da **Natália**: liberar nos outros repetiria cada foto. Todos os vendedores veem; robô, sugestão de foto e
 notificação não atuam em grupo. Para tirar da central: `update whatsapp_groups set enabled = false where name = 'Fotos produtos';`
+Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escondida da tela pela migração
+`013_oculta_copia_hd_em_grupo.sql`.
