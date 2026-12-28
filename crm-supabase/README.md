@@ -180,3 +180,11 @@ A regra é por **login**: duas pessoas no mesmo login veem as mesmas conversas.
 O botão 📷 abre a tela de corte (`cropper`, em `frontend-patches/jea-audio.js`). "Aa Escrever legenda na foto" desenha o texto
 na própria imagem (`textLayout`/`paintText`): letra preta em fundo branco, linha a linha. Tocar edita, arrastar muda de lugar,
 A−/A+ muda o tamanho. Substituiu o campo de legenda embaixo da foto (PR 4), a pedido do dono.
+
+## Central mais rápida (28/12/2026)
+- Migração `012_mensagens_leitura_rapida.sql`: a leitura de `messages` monta a lista de conversas visíveis uma vez por
+  consulta (`private.conversas_visiveis`), em vez de conferir mensagem por mensagem. A regra é a mesma de
+  `private.can_see_conversation` (011): **se mudar uma, mude a outra**.
+- No build (`N1` e `S1` em `assets/index-jea*.js`): fotos da conversa com `loading="lazy"` e altura reservada
+  (`.jea-foto`, em `index.html`), então só baixam as que aparecem na tela. Ao trocar de conversa a tela vai direto ao fim,
+  sem rolar por todas as fotos.
