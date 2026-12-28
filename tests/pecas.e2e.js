@@ -12,6 +12,7 @@ const prods = [
   { ...base, id: 'comoda-boom', name: 'CÔMODA SAPATEIRA BOOM', price: 1899.99, priceCash: 1766.99, installments: 8, setId: 'quarto-boom', img: 'imagens/comoda-boom-classic-branco.jpg' },
   { ...base, id: 'roupeiro-boom', name: 'ROUPEIRO BOOM', setId: 'quarto-boom', img: 'imagens/roupeiro-boom-classic-branco.jpg' },
   { ...base, id: 'solta', name: 'PEÇA SEM CONJUNTO', price: 100, setId: 'nao-existe' },
+  { ...base, id: 'poltrona', name: 'POLTRONA TESTE', price: 1599.99, cat: 'c3', pickupOnly: false, img: 'imagens/poltrona-rosa.jpg' },
 ];
 let order = null, fail = 0; const errors = [];
 const t = (n, ok) => { console.log(`${ok ? 'OK  ' : 'FALHA'} ${n}`); if (!ok) fail++; };
@@ -24,7 +25,7 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
     const ok = (d) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(d) });
     if (!u.startsWith(SB)) return r.fulfill({ status: 200, contentType: 'text/css', body: '' });
     if (u.includes('/settings')) return ok([{ id: 1, name: 'João e Alice Kids', whats: '5563999341818' }]);
-    if (u.includes('/categories')) return ok([{ id: 'c2', name: 'MOVEIS', order: 1, parent: null, pickupOnly: true }]);
+    if (u.includes('/categories')) return ok([{ id: 'c2', name: 'MOVEIS', order: 1, parent: null, pickupOnly: true }, { id: 'c3', name: 'POLTRONAS', order: 2, parent: null, pickupOnly: true }]);
     if (u.includes('/products')) return ok(prods);
     if (u.includes('/functions/v1/checkout') && body) {
       order = JSON.parse(body); const items = order.items.map((i) => { const p = prods.find((x) => x.id === i.id); return { ...i, name: p.name, ref: '', price: p.price }; });
@@ -33,7 +34,7 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
     return ok([]);
   });
   await pg.goto('http://localhost:8767/'); await pg.waitForSelector('#grid .p');
-  t('vitrine mostra o quarto, e não as peças dele', (await pg.locator('#grid .p').count()) === 2 && !(await pg.textContent('#grid')).includes('Berço Boom'));
+  t('vitrine mostra o quarto, e não as peças dele', (await pg.locator('#grid .p').count()) === 3 && !(await pg.textContent('#grid')).includes('Berço Boom'));
   t('peça de conjunto que não existe continua aparecendo', (await pg.textContent('#grid')).includes('Peça sem conjunto'));
   const card = norm(await pg.locator('#grid .p', { hasText: 'Quarto Boom' }).textContent());
   t('card do quarto: menor preço e botão de escolher', card.includes('Peças a partir de') && card.includes('R$ 1.899,99') && card.includes('Escolher peças'));
@@ -50,13 +51,33 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
   await pg.click('#pcAdd'); await pg.waitForSelector('#cartDlg[open]');
   t('carrinho: 2 peças, total e total à vista', norm(await pg.textContent('#sumTotal')) === 'R$ 4.699,98' && norm(await pg.textContent('#sumCash')) === 'R$ 4.286,99' && (await pg.locator('#cartLines .line').count()) === 2);
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '-c.png' });
-  await pg.click('#goCheckout'); await pg.fill('[name=nome]', 'Cliente Teste'); await pg.fill('[name=whatsapp]', '63999990000'); await pg.click('#ckSubmit'); await pg.waitForSelector('#okDlg[open]');
+  await pg.click('#goCheckout'); if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '-k.png' }); await pg.fill('[name=nome]', 'Cliente Teste'); await pg.fill('[name=whatsapp]', '63999990000'); await pg.click('#ckSubmit'); await pg.waitForSelector('#okDlg[open]');
   const msg = norm(decodeURIComponent((await pg.getAttribute('#okWa', 'href')).split('text=')[1]));
   t('pedido leva a cor da peça', order.items.every((i) => i.color === 'Branco'));
   t('WhatsApp mostra total e valor à vista', msg.includes('Total: R$ 4.699,98') && msg.includes('À vista no Pix ou dinheiro: R$ 4.286,99'));
   await pg.click('#okClose');
   await pg.fill('#q', 'berço'); await pg.click('#grid [data-open="berco-boom"] >> nth=0'); await pg.waitForSelector('#pdAdd');
   t('página da própria peça permite comprar', norm(await pg.textContent('#prodDlg .cash')).includes('R$ 2.520,00'));
+  const note = norm(await pg.textContent('#prodDlg .pickonly-note'));
+  t('móvel: entrega e montagem grátis em Palmas', note.includes('Entrega e montagem grátis em Palmas') && !note.includes('Apenas'));
+  t('WhatsApp do móvel: grátis em Palmas, sem falar em retirada', msg.includes('Entrega e montagem grátis em Palmas') && !msg.includes('Retirada') && order.shipping.code === 'retirada' && order.shipping.unit.startsWith('Entrega e montagem grátis'));
+  await pg.click('#pdClose'); await pg.fill('#q', '');
+  // Poltrona: entrega a combinar, sem prometer grátis
+  const pedir = async (antes) => { await pg.click('#goCheckout'); await pg.waitForSelector('#ckDlg[open]'); await antes?.(); await pg.fill('[name=nome]', 'Cliente Teste'); await pg.fill('[name=whatsapp]', '63999990000'); await pg.click('#ckSubmit'); await pg.waitForSelector('#okDlg[open]'); const m = norm(decodeURIComponent((await pg.getAttribute('#okWa', 'href')).split('text=')[1])); await pg.click('#okClose'); return m; };
+  const abrir = async (id, q) => { await pg.fill('#q', q); await pg.click(`#grid [data-open="${id}"] >> nth=0`); await pg.waitForSelector('#pdAdd'); };
+  await abrir('poltrona', 'poltrona');
+  const pn = norm(await pg.textContent('#prodDlg .pickonly-note'));
+  t('poltrona: entrega a combinar', pn.includes('Entrega a combinar') && !pn.includes('grátis') && !pn.includes('Apenas'));
+  await pg.click('#pdAdd'); await pg.waitForSelector('#cartDlg[open]');
+  t('poltrona no carrinho: frete a consultar', (await pg.textContent('#sumShip')) === 'A consultar');
+  const pm = await pedir(async () => { if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '-p.png' }); });
+  t('WhatsApp da poltrona: frete a combinar, sem grátis', pm.includes('Frete: a combinar') && pm.includes('+ frete a combinar') && !/grátis/i.test(pm) && order.shipping.unit === 'Entrega a combinar pelo WhatsApp');
+  await abrir('poltrona', 'poltrona'); await pg.click('#pdAdd'); await pg.waitForSelector('#cartDlg[open]'); await pg.click('#cartDlg [data-close] >> nth=0');
+  await abrir('berco-boom', 'berço'); await pg.click('#pdAdd'); await pg.waitForSelector('#cartDlg[open]');
+  const mix = norm(await pg.textContent('#cartShip'));
+  t('móvel com poltrona: grátis só para o móvel', mix.includes('Móveis: entrega e montagem grátis em Palmas') && mix.includes('poltrona é a combinar') && (await pg.textContent('#sumShip')) === 'A consultar');
+  const rm = await pedir(async () => { await pg.click('.mode:has([value=retirada])'); });
+  t('quem escolhe retirar na loja continua podendo', rm.includes('Entrega: Retirada na loja') && !rm.includes('montagem'));
   t('sem erro de página', errors.length === 0); if (errors.length) console.log(errors);
   await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FALHA NO SCRIPT', e); process.exit(1); });

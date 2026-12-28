@@ -159,7 +159,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
 
   // P1/P2: selos, filtros, tamanho esgotado, "Mais desejados", compartilhar
   const fx=await ctx.newPage(); await fx.goto('http://localhost:8765/'); await fx.waitForSelector('#grid .p');
-  t('card: um selo por vez e aviso de retirada', (await fx.locator('#grid .p', { hasText: 'Berço luna' }).locator('.ctag').textContent())==='-38%' && (await fx.locator('#grid .p', { hasText: 'Berço luna' }).textContent()).includes('Retirada na loja'));
+  t('card: um selo por vez e aviso de retirada', (await fx.locator('#grid .p', { hasText: 'Berço luna' }).locator('.ctag').textContent())==='-38%' && (await fx.locator('#grid .p', { hasText: 'Berço luna' }).textContent()).includes('Entrega e montagem grátis em Palmas'));
   t('"Mais desejados" mostra os destaques', !(await fx.locator('#hot').isHidden()) && (await fx.locator('#hotGrid .p').count())===2);
   t('filtros de idade/tamanho foram removidos', (await fx.locator('#filters, [data-g], [data-s]').count())===0);
   await fx.click('#grid .p [data-open="p1"].btn'); await fx.waitForSelector('#prodDlg[open]');
@@ -169,7 +169,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await fx.click('#pdClose');
   // Móvel: só retirada, na unidade da 104 Norte
   await fx.click('#grid .p [data-open="p3"].btn'); await fx.waitForSelector('#prodDlg[open]');
-  t('móvel: avisa "Apenas retirada" e não pede CEP', (await fx.textContent('#prodDlg')).includes('Apenas retirada na loja') && (await fx.locator('#pdCep').count())===0);
+  t('móvel: avisa entrega e montagem grátis em Palmas e não pede CEP', (await fx.textContent('#prodDlg')).includes('Entrega e montagem grátis em Palmas') && !(await fx.textContent('#prodDlg')).includes('Apenas retirada') && (await fx.locator('#pdCep').count())===0);
   const dtxt=await fx.textContent('#prodDlg');
   t('escassez: "Restam 2" e desconto -38% no produto', dtxt.includes('Restam só 2') && (await fx.locator('#prodDlg .tag.off').textContent())==='-38%' && (await fx.locator('#prodDlg .tag.scarce').textContent())==='Restam 2');
   t('vídeo: só o botão até tocar (nada carregado)', (await fx.locator('#prodDlg .vid iframe').count())===0 && (await fx.locator('#prodDlg [data-playvid]').count())===1);
@@ -179,9 +179,11 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await fx.click('#cartDlg [data-q="1"]'); await fx.click('#cartDlg [data-q="1"]');
   t('estoque: carrinho não passa de 2 unidades', (await fx.textContent('#cartDlg .qty span'))==='2' && (await fx.textContent('#flash')).includes('Só temos 2'));
   await fx.click('#cartDlg [data-q="-1"]');
-  t('sacola com móvel: sem CEP, só retirada', (await fx.locator('#cartDlg .cepform').isHidden()) && (await fx.textContent('#cartShip')).includes('Retirada na loja') && (await fx.textContent('#sumShip'))==='Grátis');
+  t('sacola com móvel: sem CEP, entrega grátis em Palmas', (await fx.locator('#cartDlg .cepform').isHidden()) && (await fx.textContent('#cartShip')).includes('Entrega e montagem grátis em Palmas') && (await fx.textContent('#sumShip'))==='Grátis');
   await fx.click('#goCheckout'); await fx.waitForSelector('#ckDlg[open]');
-  t('checkout trava em retirada (entrega desabilitada)', await fx.isChecked('[name=modo][value=retirada]') && await fx.isDisabled('[name=modo][value=entrega]') && (await fx.textContent('#ckPick')).includes('104 Norte'));
+  t('checkout do móvel: abre em entrega grátis em Palmas, só nome e WhatsApp', await fx.isChecked('[name=modo][value=entrega]') && (await fx.textContent('#ckMode')).includes('Entrega e montagem grátis') && await fx.isVisible('#ckHome') && !(await fx.isVisible('[name=cpf]')) && !(await fx.isVisible('#ckPick')));
+  await fx.click('.mode:has([value=retirada])');
+  t('checkout do móvel: dá para escolher retirada', await fx.isChecked('[name=modo][value=retirada]') && !(await fx.isVisible('#ckHome')) && (await fx.textContent('#ckPick')).includes('104 Norte'));
   await fx.fill('[name=nome]','Carla Dias'); await fx.fill('[name=whatsapp]','63999341818');
   const m0=calls.length; await fx.click('#ckSubmit'); await fx.waitForSelector('#okDlg[open]');
   const mo=JSON.parse(calls.slice(m0).find(c=>c[0]==='create_order')[1]);

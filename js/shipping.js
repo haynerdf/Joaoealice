@@ -3,7 +3,7 @@ import { quoteShipping } from "./api.js";
 import { esc, money, digits, maskCEP, validCEP, bindMask, storage } from "./utils.js";
 import { STORAGE_KEYS } from "./config.js";
 
-const state = { cep: "", loading: false, error: "", data: null, selected: null, pickupOnly: false };
+const state = { cep: "", loading: false, error: "", data: null, selected: null, pickupOnly: false, home: null };
 let units = [];
 const subs = new Set();
 let reqId = 0;
@@ -14,10 +14,11 @@ export const shipping = {
   state,
   setUnits(list) { units = list; },
 
-  /** Carrinho só com retirada (ex.: móveis): sem CEP, só "Retirar na loja". */
-  forcePickup(on, subtotal) {
+  /** Carrinho sem transportadora: sem CEP. home = entrega feita pela loja (ver homeDelivery). */
+  forcePickup(on, subtotal, home = null) {
+    state.home = on ? home : null;
     if (on) {
-      const opt = { code: "retirada", name: "Retirar na loja", price: 0, days: 1, estimated: false };
+      const opt = { code: "retirada", name: "Retirar na loja", price: 0, days: 1, estimated: false, consult: !!home && !home.free };
       Object.assign(state, { pickupOnly: true, loading: false, error: "", data: { options: [opt], subtotal: Math.round(subtotal * 100) / 100, missing_for_free: 0 }, selected: opt });
     } else if (state.pickupOnly) {
       Object.assign(state, { pickupOnly: false, data: null, selected: null });
@@ -76,8 +77,11 @@ export function mountShippingResult(container) {
   return shipping.subscribe((s) => { container.innerHTML = renderResult(s); });
 }
 
+const unitsHtml = () => units.length ? `<ul class="unitlist">${units.map((u) => `<li><b>${esc(u.name)}</b>${u.address ? `<br><small>${esc(u.address)}</small>` : ""}</li>`).join("")}</ul>` : "";
+
 function renderResult(s) {
-  if (s.pickupOnly) return `<div class="pickonly-note"><b>Retirada na loja – grátis</b><p>Há itens (como móveis) que não enviamos por transportadora. Este pedido é só para retirada${units.length ? ":" : "."}</p>${units.length ? `<ul class="unitlist">${units.map((u) => `<li><b>${esc(u.name)}</b>${u.address ? `<br><small>${esc(u.address)}</small>` : ""}</li>`).join("")}</ul>` : ""}<p class="muted small">Você escolhe a unidade ao finalizar.</p></div>`;
+  if (s.pickupOnly && s.home) return `<div class="pickonly-note"><b>${s.home.title}</b><p>${s.home.note}</p>${unitsHtml()}</div>`;
+  if (s.pickupOnly) return `<div class="pickonly-note"><b>Retirada na loja – grátis</b><p>Há itens que não enviamos por transportadora. Este pedido é só para retirada${units.length ? ":" : "."}</p>${unitsHtml()}<p class="muted small">Você escolhe a unidade ao finalizar.</p></div>`;
   if (s.loading) return '<p class="loading"><i class="spin" aria-hidden="true"></i> Calculando frete…</p>';
   if (s.error) return `<p class="formerr" role="alert">${esc(s.error)}</p>`;
   if (!s.data) return '<p class="muted">Digite o CEP para ver as opções de entrega.</p>';

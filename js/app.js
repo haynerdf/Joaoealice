@@ -5,12 +5,12 @@ import { STORAGE_KEYS, SITE_URL } from "./config.js";
 import { cart } from "./cart.js";
 import { shipping, mountShippingResult, bindCepForm } from "./shipping.js";
 import { getSellers, fmtTel, avatar } from "./sellers.js";
-import { pickupUnits } from "./units.js";
+import { pickupUnits, HOME, homeDelivery } from "./units.js";
 import { cartIcon, userIcon, waIcon, igIcon, ytIcon } from "./icons.js";
 import { initCheckout, openCheckout, hasSavedCustomer } from "./checkout.js";
 import { pictureHtml, hasImg } from "./media.js";
 import { mixProducts, familyOf } from "./order.js";
-import { buildDepts, niceName, matches } from "./depts.js";
+import { buildDepts, deptOf, niceName, matches } from "./depts.js";
 import { showProduct, clearProduct, productFromHash } from "./seo.js";
 
 let settings = {};
@@ -122,11 +122,13 @@ function openGuide(size) {
 const byId = (id) => cats.find((c) => c.id === id);
 const sizesOf = (p) => String(p.sizes || "").split(",").map((s) => s.trim()).filter(Boolean);
 const sizesOutOf = (p) => new Set(String(p.sizesOut || "").split(",").map((s) => s.trim()).filter(Boolean));
+/** Não vai por transportadora, mas a loja entrega: "moveis" ou "poltronas" (textos em units.js); "" = não se aplica. */
+const homeKind = (p) => { const k = isPickupOnly(p) ? deptOf(p, cats).key : ""; return HOME[k] ? k : ""; };
 /** Só retirada: marcado no produto, na categoria ou na categoria-mãe (ex.: Móveis). */
 const isPickupOnly = (p) => !!p.pickupOnly || [p.cat, byId(p.cat)?.parent].some((id) => id && byId(id)?.pickupOnly);
 const discountPct = (p) => (p.price > 0 && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
 const stockLeft = (p) => (Number.isInteger(p.stock) && p.stock > 0 && p.stock <= 3 && !p.soldOut ? p.stock : 0);
-const badgesHtml = (p) => [discountPct(p) >= 5 && `<span class="tag off">-${discountPct(p)}%</span>`, stockLeft(p) && `<span class="tag scarce">Restam ${stockLeft(p)}</span>`, p.video && '<span class="tag vid">▶ Vídeo</span>', p.isNew && '<span class="tag nova">Novidade</span>', p.lastUnits && '<span class="tag last">Últimas peças</span>', isPickupOnly(p) && '<span class="tag pick">Apenas retirada</span>'].filter(Boolean).join("");
+const badgesHtml = (p) => [discountPct(p) >= 5 && `<span class="tag off">-${discountPct(p)}%</span>`, stockLeft(p) && `<span class="tag scarce">Restam ${stockLeft(p)}</span>`, p.video && '<span class="tag vid">▶ Vídeo</span>', p.isNew && '<span class="tag nova">Novidade</span>', p.lastUnits && '<span class="tag last">Últimas peças</span>', isPickupOnly(p) && `<span class="tag pick">${HOME[homeKind(p)]?.short || "Apenas retirada"}</span>`].filter(Boolean).join("");
 function renderFilters() {
   $("#qlist").innerHTML = [...new Set(products.map((p) => niceName(p.name)))].slice(0, 80).map((n) => `<option value="${esc(n)}">`).join("");
 }
@@ -214,7 +216,7 @@ const cardHtml = (p, i, { eager = false } = {}) => {
           ${p.ref ? `<div class="rf">Ref: ${esc(p.ref)}</div>` : ""}
           ${ratingHtml(p)}
           ${priceHtml(p)}
-          ${isPickupOnly(p) ? '<small class="pick">Retirada na loja</small>' : ""}
+          ${isPickupOnly(p) ? `<small class="pick">${HOME[homeKind(p)]?.short || "Retirada na loja"}</small>` : ""}
           ${p.price > 0 || p.soldOut || sets
             ? `<button class="btn" data-open="${esc(p.id)}"${p.soldOut ? " disabled" : ""}>${p.soldOut ? "Esgotado" : sets ? "Escolher peças" : "Comprar"}</button>`
             : `${consultBtn(p, "Consultar")}`}
@@ -329,7 +331,7 @@ function openProduct(id) {
         ${p.price > 0 || p.soldOut
           ? `<button class="btn" id="pdAdd"${p.soldOut ? " disabled" : ""}>${p.soldOut ? "Esgotado" : pieces.length ? "Adicionar o conjunto completo" : "Adicionar ao pedido"}</button>`
           : pieces.length ? "" : consultBtn(p, "Consultar preço no WhatsApp")}
-        ${pickOnly ? `<section class="shipbox"><h4>Entrega</h4><div class="pickonly-note"><b>Apenas retirada na loja</b><p>Este produto não é enviado por transportadora. Você escolhe a unidade para retirar ao finalizar o pedido.</p><ul class="unitlist">${pickupUnits(settings).map((u) => `<li><b>${esc(u.name)}</b>${u.address ? `<br><small>${esc(u.address)}</small>` : ""}</li>`).join("")}</ul></div></section>` : `<section class="shipbox"><h4>Calcular frete</h4>
+        ${pickOnly ? `<section class="shipbox"><h4>Entrega</h4><div class="pickonly-note">${homeKind(p) ? `<b>${HOME[homeKind(p)].short}</b><p>${HOME[homeKind(p)].note}</p>` : "<b>Apenas retirada na loja</b><p>Este produto não é enviado por transportadora. Você escolhe a unidade para retirar ao finalizar o pedido.</p>"}<ul class="unitlist">${pickupUnits(settings).map((u) => `<li><b>${esc(u.name)}</b>${u.address ? `<br><small>${esc(u.address)}</small>` : ""}</li>`).join("")}</ul></div></section>` : `<section class="shipbox"><h4>Calcular frete</h4>
           <form class="cepform" id="pdCepForm" novalidate><input id="pdCep" inputmode="numeric" placeholder="00000-000" maxlength="9" aria-label="CEP de entrega"><button class="btn alt" type="submit">Calcular</button></form>
           <a class="cephelp" href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener">Não sei meu CEP</a>
           <div id="pdShip" class="shipres"></div></section>`}
@@ -433,7 +435,8 @@ function renderCart() {
   const po = lines.length > 0 && lines.some((l) => isPickupOnly(l.product));
   $("#cartDlg").classList.toggle("pickonly", po);
   shipping.setUnits(pickupUnits(settings));
-  shipping.forcePickup(po, cart.subtotal());
+  const onlyStore = lines.some((l) => isPickupOnly(l.product) && !homeKind(l.product)); // item marcado "apenas retirada" fora de móveis e poltronas
+  shipping.forcePickup(po, cart.subtotal(), po && !onlyStore ? homeDelivery(lines.map((l) => homeKind(l.product))) : null);
   renderTotals();
 }
 const cartPickupOnly = () => cart.lines().some((l) => isPickupOnly(l.product));

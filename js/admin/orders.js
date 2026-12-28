@@ -22,6 +22,9 @@ const waLink = (o) => {
   return `https://wa.me/${n}?text=${encodeURIComponent(t)}`;
 };
 
+/** Entrega feita pela loja: móveis grátis em Palmas, poltrona a combinar (ver homeDelivery em js/units.js). */
+const isHome = (sh) => /^Entrega (e montagem|a combinar)/.test(sh.unit || "");
+const toArrange = (sh) => isHome(sh) && /entrega a combinar/i.test(sh.unit);
 function draw() {
   const list = orders.filter((o) => !filter || o.status === filter);
   const novos = orders.filter((o) => o.status === "novo").length;
@@ -33,8 +36,8 @@ function draw() {
       <div>${esc(c.nome || "—")} · <small class="muted">${esc(c.cidade || "")}${c.uf ? "/" + esc(c.uf) : ""}</small>${c.vendedor ? ` · <small class="muted">Enviado para: <b>${esc(c.vendedor)}</b></small>` : ""}</div>
       <details><summary>Ver detalhes</summary>
         <ul>${(o.items ?? []).map((i) => `<li>${i.qty}× ${esc(i.name)}${i.size ? ` (tam. ${esc(i.size)})` : ""}${i.color ? ` (cor ${esc(i.color)})` : ""} — ${money(i.price)}</li>`).join("")}</ul>
-        <dl class="kv"><dt>Produtos</dt><dd>${money(o.subtotal)}</dd><dt>Entrega</dt><dd>${esc(sh.name || "—")} — ${sh.consult ? "a consultar" : Number(o.shipping_price) === 0 ? "Grátis" : money(o.shipping_price)}${sh.estimated ? " (estimado)" : ""}</dd>
-          <dt>Endereço</dt><dd>${sh.code === "retirada" ? "Retirada na loja" : `${esc(c.endereco || "")}, ${esc(c.numero || "")}${c.complemento ? " (" + esc(c.complemento) + ")" : ""} – ${esc(c.bairro || "")}, ${esc(c.cidade || "")}/${esc(c.uf || "")} – ${esc(maskCEP(c.cep || ""))}`}</dd>
+        <dl class="kv"><dt>Produtos</dt><dd>${money(o.subtotal)}</dd><dt>Entrega</dt><dd>${esc(isHome(sh) ? sh.unit : sh.name || "—")} — ${sh.consult || toArrange(sh) ? "a consultar" : Number(o.shipping_price) === 0 ? "Grátis" : money(o.shipping_price)}${sh.estimated ? " (estimado)" : ""}</dd>
+          <dt>Endereço</dt><dd>${isHome(sh) ? "Combinar com o cliente pelo WhatsApp" : sh.code === "retirada" ? "Retirada na loja" : `${esc(c.endereco || "")}, ${esc(c.numero || "")}${c.complemento ? " (" + esc(c.complemento) + ")" : ""} – ${esc(c.bairro || "")}, ${esc(c.cidade || "")}/${esc(c.uf || "")} – ${esc(maskCEP(c.cep || ""))}`}</dd>
           <dt>Contato</dt><dd>${esc(c.whatsapp || "")} · ${esc(c.email || "")}</dd><dt>CPF</dt><dd>${esc(c.cpf_mask || "—")}</dd></dl>
       </details>
       <div class="tools" style="margin:10px 0 0"><select class="st" data-st="${o.id}" aria-label="Status do pedido ${o.id}">${STATUS.map(([k, l]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${l}</option>`).join("")}</select>

@@ -14,7 +14,8 @@ const errBox = $("#ckErr");
 const submitBtn = $("#ckSubmit");
 
 let editOnly = false;
-let pickup = false;
+let pickup = false; // só nome e WhatsApp (retirada, ou entrega feita pela loja)
+let home = null; // entrega feita pela loja: móveis grátis em Palmas, poltrona a combinar
 let token = storage.get(STORAGE_KEYS.customerToken);
 let lookupCtrl = null;
 let onDone = () => {};
@@ -40,7 +41,7 @@ export function initCheckout({ onOrderDone, sellers, units }) {
   form.addEventListener("input", (e) => { e.target.removeAttribute("aria-invalid"); hideError(); });
   form.addEventListener("submit", onSubmit);
   $("#ckSellerList").addEventListener("change", () => form.querySelectorAll(".seller").forEach((l) => l.classList.toggle("on", l.querySelector("input").checked)));
-  $("#ckMode").addEventListener("change", (e) => { if (e.target.name === "modo") setMode(e.target.value === "retirada" || shipping.state.pickupOnly); });
+  $("#ckMode").addEventListener("change", (e) => { if (e.target.name === "modo") setMode(e.target.value === "retirada"); });
   $("#ckUnits").addEventListener("change", () => $("#ckUnits").querySelectorAll(".seller").forEach((l) => l.classList.toggle("on", l.querySelector("input").checked)));
   $("#ckCancel").onclick = () => dlg.close();
 }
@@ -73,16 +74,22 @@ function chosenUnit() {
 
 function setMode(p) {
   const forced = shipping.state.pickupOnly && !editOnly;
+  const canHome = forced ? shipping.state.home : null;
+  home = p ? null : canHome;
   p = p || forced;
   pickup = p && !editOnly;
-  $("#ckPickOnly").hidden = !(pickup && forced);
-  const delivery = form.querySelector("[name=modo][value=entrega]"); delivery.disabled = forced; delivery.closest(".mode").classList.toggle("disabled", forced);
+  $("#ckPickOnly").hidden = !(pickup && forced) || !!canHome;
+  const delivery = form.querySelector("[name=modo][value=entrega]"); delivery.disabled = forced && !canHome; delivery.closest(".mode").classList.toggle("disabled", delivery.disabled);
+  delivery.closest(".mode").querySelector("b").textContent = canHome ? canHome.mode[0] : "Receber em casa";
+  delivery.closest(".mode").querySelector("small").textContent = canHome ? canHome.mode[1] : "Cadastro rápido";
   if (pickup) renderUnits();
   form.querySelectorAll("[data-full]").forEach((el) => { el.hidden = pickup; });
-  $("#ckPick").hidden = !pickup;
+  $("#ckPick").hidden = !pickup || home;
+  $("#ckHome").hidden = !home;
+  $("#ckHomeT").textContent = home ? `${home.title}.` : "";
   $("#ckShipWrap").hidden = editOnly || pickup;
   $("#ckMode").hidden = editOnly;
-  for (const r of form.elements.modo) { r.checked = (r.value === "retirada") === pickup; r.closest(".mode").classList.toggle("on", r.checked); }
+  for (const r of form.elements.modo) { r.checked = (r.value === "retirada") === (pickup && !home); r.closest(".mode").classList.toggle("on", r.checked); }
   renderSellers();
   hideError();
   setBusy(false);
@@ -98,7 +105,7 @@ export async function openCheckout({ editMode = false } = {}) {
     : "Preencha uma vez; nas próximas compras seus dados já aparecem aqui.";
   submitBtn.textContent = editMode ? "Salvar meus dados" : "Enviar pedido pelo WhatsApp";
   f("cpf").readOnly = false;
-  setMode(!editMode && shipping.state.selected?.code === "retirada");
+  setMode(!editMode && !shipping.state.home && shipping.state.selected?.code === "retirada");
   dlg.showModal();
 
   if (token) {
@@ -227,14 +234,14 @@ async function onSubmit(e) {
 async function sendPickup(payload) {
   const opt = shipping.state.data?.options.find((o) => o.code === "retirada");
   const unit = chosenUnit();
-  const ship = { code: "retirada", name: "Retirar na loja", price: 0, days: opt?.days ?? 1, unit: unit ? unitText(unit) : "" };
+  const ship = { code: "retirada", name: "Retirar na loja", price: 0, days: opt?.days ?? 1, unit: home ? home.unit : unit ? unitText(unit) : "", home, consult: !!home && !home.free };
   const c = { nome: payload.nome.trim(), whatsapp: maskPhone(payload.whatsapp) };
   const seller = chosenSeller();
   const order = await createOrder({
     customerId: null,
     snapshot: { nome: c.nome, whatsapp: digits(payload.whatsapp), vendedor: seller?.name ?? "" },
     items: cart.lines().map((l) => ({ id: l.id, size: l.size, color: l.color, qty: l.qty })),
-    shipping: { ...ship, cep: "" },
+    shipping: { code: ship.code, name: ship.name, price: 0, days: ship.days, unit: ship.unit, cep: "" },
   });
   const msg = buildWhatsAppMessage(order, c, ship, cart.cashSubtotal());
   cart.clear();
@@ -243,7 +250,7 @@ async function sendPickup(payload) {
 }
 
 function buildWhatsAppMessage(order, c, ship, cash = 0) {
-  const where = ship.unit ? `Retirada na loja – ${ship.unit}` : "Retirada na loja";
+  const where = ship.home ? ship.unit : ship.unit ? `Retirada na loja – ${ship.unit}` : "Retirada na loja";
   // O link da página do produto vem em seguida: o WhatsApp mostra a foto do produto na pré-visualização.
   const lines = order.items.flatMap((i) => [
     `• ${i.name} (ref ${i.ref || "-"})${i.size ? `, tam. ${i.size}` : ""}${i.color ? `, cor ${i.color}` : ""} – ${i.qty}x ${money(i.price)}`,
@@ -256,7 +263,7 @@ function buildWhatsAppMessage(order, c, ship, cash = 0) {
     `*Pedido #${order.id} – João e Alice Kids*`, "",
     ...lines, "",
     `Subtotal: ${money(order.subtotal)}`,
-    ship.consult
+    ship.home ? (ship.home.free ? ship.home.title : "Frete: a combinar") : ship.consult
       ? `Frete (${ship.name}): consultar valor – valor e prazo conforme a localidade`
       : `Frete (${ship.name} – ${daysText(ship).toLowerCase()}): ${order.shipping === 0 ? "Grátis" : money(order.shipping)}`,
     ship.consult ? `*Total: ${money(order.total)} + frete a combinar*` : `*Total: ${money(order.total)}*`,
