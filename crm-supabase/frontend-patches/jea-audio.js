@@ -647,9 +647,11 @@ setTimeout(refreshSubscription, 4000);
 })();
 
 /* ------------------------------------------------------------------ câmera + cortar a foto */
-function camBtn(el, attach) {
+// attach(arquivo, legenda) recebe a foto pronta; draft() devolve o que já está escrito na caixa de mensagem
+function camBtn(el, attach, draft) {
   if (!el) return;
   el._attach = attach;
+  el._draft = draft;
   if (el.dataset.ready) return;
   el.dataset.ready = '1';
   el.style.cssText = 'position:relative;display:inline-flex';
@@ -675,7 +677,7 @@ function camBtn(el, attach) {
   };
   const onFile = (inp) => () => {
     const f = inp.files?.[0];
-    if (f) cropper(f, (out) => el._attach?.(out));
+    if (f) cropper(f, (out, caption) => el._attach?.(out, caption), el._draft?.() ?? '');
   };
   cam.onchange = onFile(cam);
   gal.onchange = onFile(gal);
@@ -690,13 +692,14 @@ async function loadImg(file) {
   return img;
 }
 
-async function cropper(file, done) {
+async function cropper(file, done, caption = '') {
   let src = await loadImg(file);
   let rot = 0; // 0, 90, 180, 270
   const ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0b0b0f;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none';
+  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;height:var(--jea-app-h,100%);z-index:99998;background:#0b0b0f;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none';
+  ov.dataset.box = ''; // arrastar o corte para baixo não pode acionar o "puxe para atualizar" da central
   ov.innerHTML = `
-    <div style="flex:1;position:relative;overflow:hidden" data-r="stage"><canvas data-r="cv" style="position:absolute;left:0;top:0"></canvas>
+    <div style="flex:1;min-height:0;position:relative;overflow:hidden" data-r="stage"><canvas data-r="cv" style="position:absolute;left:0;top:0"></canvas>
       <div data-r="box" style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none">
         ${['nw', 'ne', 'sw', 'se'].map((c) => `<span data-h="${c}" style="position:absolute;width:26px;height:26px;${c[0] === 'n' ? 'top' : 'bottom'}:-13px;${c[1] === 'w' ? 'left' : 'right'}:-13px;border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`).join('')}
         <div style="position:absolute;inset:0;background:linear-gradient(#fff6,#fff6) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff6,#fff6) 0 66.6%/100% 1px no-repeat;pointer-events:none"></div>
@@ -706,6 +709,7 @@ async function cropper(file, done) {
         ${[['Livre', 0], ['1:1', 1], ['4:5', 0.8], ['9:16', 9 / 16], ['3:4', 0.75]].map(([l, v]) => `<button type="button" data-v="${v}" style="padding:6px 10px;border-radius:999px;border:1px solid #444;color:#fff;background:transparent">${l}</button>`).join('')}
         <button type="button" data-rot style="padding:6px 10px;border-radius:999px;border:1px solid #444;color:#fff;background:transparent">⟳ Girar</button>
       </div>
+      <textarea data-r="cap" rows="2" aria-label="Legenda da foto" placeholder="Escreva uma legenda (opcional)" style="display:block;width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid #444;background:#222;color:#fff;font:16px/1.35 system-ui;resize:none;outline:none;touch-action:auto;user-select:text;-webkit-user-select:text"></textarea>
       <div style="display:flex;gap:10px">
         <button type="button" data-cancel style="flex:1;padding:12px;border-radius:12px;background:#333;color:#fff;font-weight:600">Cancelar</button>
         <button type="button" data-ok style="flex:2;padding:12px;border-radius:12px;background:#22c55e;color:#fff;font-weight:700">✓ Usar foto</button>
@@ -713,13 +717,15 @@ async function cropper(file, done) {
     </div>`;
   document.body.appendChild(ov);
   const $ = (q) => ov.querySelector(q);
-  const stage = $('[data-r=stage]'), cv = $('[data-r=cv]'), box = $('[data-r=box]');
+  const stage = $('[data-r=stage]'), cv = $('[data-r=cv]'), box = $('[data-r=box]'), cap = $('[data-r=cap]');
+  cap.value = caption;
   let ratio = 0, view = { x: 0, y: 0, w: 0, h: 0, s: 1 }, b = { x: 0, y: 0, w: 0, h: 0 };
 
   const dims = () => (rot % 180 ? { w: src.height, h: src.width } : { w: src.width, h: src.height });
   function layout(resetBox) {
+    const old = view;
     const W = stage.clientWidth, H = stage.clientHeight, d = dims(), pad = 16;
-    const s = Math.min((W - pad * 2) / d.w, (H - pad * 2) / d.h);
+    const s = Math.max(0.001, Math.min((W - pad * 2) / d.w, (H - pad * 2) / d.h));
     view = { w: d.w * s, h: d.h * s, s, x: (W - d.w * s) / 2, y: (H - d.h * s) / 2 };
     const dpr = Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(view.w * dpr); cv.height = Math.round(view.h * dpr);
@@ -729,8 +735,11 @@ async function cropper(file, done) {
     g.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
     g.translate(d.w / 2, d.h / 2); g.rotate((rot * Math.PI) / 180);
     g.drawImage(src, -src.width / 2, -src.height / 2);
-    if (resetBox) setRatio(ratio);
-    else draw();
+    if (resetBox) return setRatio(ratio);
+    // a área mudou de tamanho (ex.: abriu o teclado para a legenda): mantém o mesmo corte da foto
+    const k = view.s / old.s;
+    b = { x: view.x + (b.x - old.x) * k, y: view.y + (b.y - old.y) * k, w: b.w * k, h: b.h * k };
+    place();
   }
   function setRatio(r) {
     ratio = r;
@@ -746,7 +755,8 @@ async function cropper(file, done) {
     b.x = Math.max(view.x, Math.min(b.x, view.x + view.w - b.w));
     b.y = Math.max(view.y, Math.min(b.y, view.y + view.h - b.h));
   }
-  function draw() { clamp(); Object.assign(box.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); }
+  function draw() { clamp(); place(); }
+  function place() { Object.assign(box.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); }
 
   let drag = null;
   box.addEventListener('pointerdown', (e) => {
@@ -778,13 +788,19 @@ async function cropper(file, done) {
   const up = () => { drag = null; };
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
 
-  const close = () => { ov.remove(); removeEventListener('resize', onResize); };
-  const onResize = () => layout(true);
-  addEventListener('resize', onResize);
+  let ready = false;
+  const ro = new ResizeObserver(() => { if (ready) layout(false); });
+  const close = () => { ro.disconnect(); ov.remove(); };
+  ro.observe(stage);
+  // escrevendo a legenda: esconde os botões de proporção para sobrar espaço para a foto com o teclado aberto
+  cap.onfocus = () => { $('[data-r=ratios]').style.display = 'none'; };
+  cap.onblur = () => { $('[data-r=ratios]').style.display = 'flex'; };
   $('[data-r=ratios]').onclick = (e) => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.hasAttribute('data-rot')) { rot = (rot + 90) % 360; layout(true); } else setRatio(+t.dataset.v);
   };
+  // tocar nos botões não fecha o teclado antes da hora (a tela mudaria de tamanho e o toque erraria o botão)
+  ov.querySelectorAll('[data-ok],[data-cancel]').forEach((x) => x.addEventListener('mousedown', (e) => e.preventDefault()));
   $('[data-cancel]').onclick = close;
   $('[data-ok]').onclick = async () => {
     // recorte na resolução da foto (lado maior até 2048 px)
@@ -802,9 +818,9 @@ async function cropper(file, done) {
     og.drawImage(full, sx, sy, sw, sh, 0, 0, out.width, out.height);
     const blob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.9));
     close();
-    if (blob) done(new File([blob], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+    if (blob) done(new File([blob], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' }), cap.value.trim());
   };
-  requestAnimationFrame(() => layout(true));
+  requestAnimationFrame(() => { layout(true); ready = true; });
 }
 
 /* ------------------------------------------------------------------ abrir a conversa da notificação */
