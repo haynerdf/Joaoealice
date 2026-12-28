@@ -25,6 +25,7 @@ const DEPTS = [
   { key: "ninhos", name: "Ninhos", photo: "ninho-rosa-bebe", cats: ["ninhos"] },
   { key: "poltronas", name: "Poltronas", photo: "poltrona-rosa", cats: ["poltronas"] },
   { key: "bicicletas", name: "Bicicletas", photo: "bicicleta-buba-4-rodas-azul", cats: ["bicicletas"] },
+  { key: "alimentacao", name: "Alimentação", photo: "buba-garrafinha-animal-fun-girafa", cats: ["alimentacao"] },
   { key: "roupas", name: "Roupas", photo: "xmxg45oi1", cats: ["vestido", "conjunto"], test: (n) => /^(body|macacao)/.test(n) },
 ];
 
