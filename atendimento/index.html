@@ -77,8 +77,8 @@
         });
       })();
     </script>
-    <script type="module" crossorigin src="./assets/jea-audio.js?v=20261228e"></script>
-    <script type="module" crossorigin src="./assets/index-jea359d5.js?v=20261228e"></script>
+    <script type="module" crossorigin src="./assets/jea-audio.js?v=20261228z"></script>
+    <script type="module" crossorigin src="./assets/index-jea359d5.js?v=20261228z"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DHEDsYjP.css">
     <style>
       /* Painéis ajustáveis (lista de conversas e Cliente & Funil) */
@@ -99,6 +99,11 @@
                  box-sizing: content-box; border: 5px solid transparent; background-clip: padding-box; }
       .jea-msg:hover .jea-rep, .jea-rep:focus { opacity: 1; }
       @media (hover: none) { .jea-rep { opacity: .7; } }
+      /* Encaminhar comprovante (🧾), abaixo do botão de apagar */
+      .jea-fwd { top: 50%; transform: translateY(35%); opacity: 0; transition: opacity .15s; font-size: 13px; line-height: 14px;
+                 box-sizing: content-box; border: 5px solid transparent; background-clip: padding-box; }
+      .jea-msg:hover .jea-fwd, .jea-fwd:focus { opacity: 1; }
+      @media (hover: none) { .jea-fwd { opacity: .8; } }
       @media (hover: none) { .jea-del { opacity: .55; } }
       .jea-hora { margin-left: 8px; font-style: normal; }
       /* Áudio: gravar e ouvir */
@@ -113,6 +118,15 @@
       /* Logo oficial no topo e na tela de entrar */
       /* Foto de perfil do cliente por cima das iniciais */
       .jea-av-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:999px; }
+      /* Celular: toque longo abre o menu da mensagem e arrastar → responde; some os botõezinhos laterais */
+      @media (hover: none) {
+        .jea-msg .jea-del, .jea-msg .jea-rep, .jea-msg .jea-fwd { display: none !important; }
+        .jea-msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      }
+      /* Seleção de fotos/vídeos para encaminhar */
+      .jea-msg[data-jea-sel="1"] { outline: 3px solid #10b981; outline-offset: 2px; }
+      .jea-msg[data-jea-sel="1"]::after { content: "✓"; position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 999px;
+        background: #10b981; color: #fff; font-weight: 800; font-size: 14px; line-height: 24px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.25); z-index: 2; }
       /* Painel do cliente: nome e telefone maiores */
       .jea-pn-name { font-size: 19px !important; line-height: 1.25 !important; }
       .jea-pn-phone { font-size: 16px !important; }
@@ -131,6 +145,26 @@
         html.jea-typing header { display: none; }
       }
       @supports (padding: env(safe-area-inset-bottom)) { #root { padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; } }
+      /* ===== Visual estilo WhatsApp (28/12) ===== */
+      .chat-bg { background-color: #efeae2 !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='%23d8cfc2' fill-opacity='.55'%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3Cpath d='M50 12l3 6-6 0z'/%3E%3Crect x='28' y='44' width='5' height='5' rx='1.5'/%3E%3Ccircle cx='66' cy='58' r='3' fill='none' stroke='%23d8cfc2' stroke-width='1.2'/%3E%3Cpath d='M12 62q4-5 8 0' fill='none' stroke='%23d8cfc2' stroke-width='1.2'/%3E%3C/g%3E%3C/svg%3E") !important;
+        background-size: 80px 80px !important; }
+      .jea-msg { border-radius: 9px !important; box-shadow: 0 1px .5px rgba(11,20,26,.13) !important; }
+      .jea-msg.bg-\[\#d9fdd3\] { border-top-right-radius: 0 !important; }
+      .jea-msg.bg-white { border-top-left-radius: 0 !important; }
+      .jea-msg.bg-\[\#d9fdd3\]::before, .jea-msg.bg-white::before { content: ""; position: absolute; top: 0; width: 8px; height: 13px; }
+      .jea-msg.bg-\[\#d9fdd3\]::before { right: -8px; background: #d9fdd3; clip-path: polygon(0 0, 100% 0, 0 100%); }
+      .jea-msg.bg-white::before { left: -8px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+      .jea-msg .text-\[14px\] { font-size: 15px !important; line-height: 1.35 !important; color: #111b21 !important; }
+      /* digitando, fixada, contadores */
+      .jea-typing { color: #25d366; font-weight: 600; font-size: 12px; font-style: italic; white-space: nowrap; }
+      .jea-pin { margin-right: 4px; font-size: 11px; }
+      .jea-tabunread { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #25d366; color: #fff;
+        font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+      .jea-tabcount { font-weight: 700; }
+      /* celular: Anexar e Localização ficam dentro do ＋ para sobrar espaço para escrever */
+      @media (max-width: 639px) { button[aria-label="Anexar"], span:has(> [aria-label="Enviar localização"]) { display: none !important; } }
+      .jea-unread { box-shadow: 0 1px 3px rgba(37,211,102,.45); }
     </style>
   </head>
   <body class="bg-slate-100">

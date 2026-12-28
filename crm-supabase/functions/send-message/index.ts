@@ -52,7 +52,7 @@ async function evo(path: string, method = 'GET', body?: unknown) {
   return { ok: r.ok, status: r.status, data };
 }
 
-const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'CONNECTION_UPDATE'];
+const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'CONNECTION_UPDATE', 'PRESENCE_UPDATE'];
 
 /** Destino do envio: telefone real ou, se o cliente só tem LID (número oculto), "<lid>@lid". */
 async function destination(conversationId: string | undefined, phone: string) {
@@ -150,6 +150,154 @@ Deno.serve(async (req) => {
       ? await admin.from('messages').update({ agent_id: auth.user.id, content }).eq('id', existing.id).select('*').single()
       : await admin.from('messages').insert(row).select('*').single();
     return json({ ok: true, message: msg });
+  }
+
+  // "digitando…": mostra para o cliente que a atendente está escrevendo (e passa a receber o
+  // "digitando" dele). presence: composing | paused
+  if (action === 'presence') {
+    if (!evolutionReady) return json({ ok: false });
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key), contacts(phone, is_group)').eq('id', body.conversationId).maybeSingle();
+    const name = (conv as any)?.whatsapp_instances?.api_instance_key;
+    if (!conv || !name || (conv as any).contacts?.is_group) return json({ ok: false });
+    const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
+    const presence = body.presence === 'paused' ? 'paused' : 'composing';
+    // @ts-ignore EdgeRuntime existe no Supabase (a Evolution segura a resposta pelo tempo do "delay")
+    EdgeRuntime.waitUntil(evo(`/chat/sendPresence/${name}`, 'POST', { number, presence, delay: presence === 'composing' ? 4000 : 500 })
+      .then((r) => { if (!r.ok) console.error('presence', r.status, JSON.stringify(r.data).slice(0, 200)); }));
+    return json({ ok: true });
+  }
+
+  // Enviar fotos públicas (ex.: produto do site) com legenda para a conversa de um cliente
+  if (action === 'send_urls') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const items: { url: string; caption?: string }[] = (Array.isArray(body.items) ? body.items : [])
+      .filter((x: any) => typeof x?.url === 'string' && /^https:\/\//.test(x.url)).slice(0, 10);
+    if (!items.length) return json({ ok: false, error: 'Nada para enviar' }, 400);
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key), contacts(phone, is_group)').eq('id', body.conversationId).maybeSingle();
+    const name = (conv as any)?.whatsapp_instances?.api_instance_key;
+    if (!conv || !name) return json({ ok: false, error: 'Conversa sem permissão' }, 403);
+    if ((conv as any).contacts?.is_group) return json({ ok: false, error: 'Só para conversa de cliente' }, 400);
+    const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
+    let sent = 0;
+    for (const it of items) {
+      const caption = String(it.caption ?? '').slice(0, 1000);
+      const r = await evo(`/message/sendMedia/${name}`, 'POST', { number, mediatype: 'image', media: it.url, caption });
+      if (!r.ok) { console.error('send_urls', r.status, JSON.stringify(r.data).slice(0, 200)); continue; }
+      const externalId = r.data?.key?.id ?? null;
+      const { data: existing } = externalId ? await admin.from('messages').select('id').eq('external_id', externalId).maybeSingle() : { data: null };
+      if (existing) await admin.from('messages').update({ agent_id: auth.user.id }).eq('id', existing.id);
+      else await admin.from('messages').insert({
+        conversation_id: conv.id, sender_type: 'agent', agent_id: auth.user.id, content: caption,
+        media_url: it.url, media_type: 'image', external_id: externalId, delivery_status: 'sent',
+      });
+      sent++;
+      if (items.length > 1) await new Promise((ok) => setTimeout(ok, 700));
+    }
+    await admin.from('conversations').update({ last_message_at: new Date().toISOString() }).eq('id', conv.id);
+    return json({ ok: sent > 0, sent });
+  }
+
+  // Encaminhar várias fotos/vídeos (ex.: do grupo "Fotos produtos") para a conversa de um cliente
+  if (action === 'forward_many') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const ids: string[] = (Array.isArray(body.messageIds) ? body.messageIds : []).filter((x: unknown) => typeof x === 'string').slice(0, 30);
+    if (!ids.length) return json({ ok: false, error: 'Nenhuma foto selecionada' }, 400);
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key), contacts(phone, is_group)').eq('id', body.toConversationId).maybeSingle();
+    const name = (conv as any)?.whatsapp_instances?.api_instance_key;
+    if (!conv || !name) return json({ ok: false, error: 'Conversa de destino sem permissão' }, 403);
+    if ((conv as any).contacts?.is_group) return json({ ok: false, error: 'Escolha a conversa de um cliente, não um grupo' }, 400);
+    const { data: rows } = await userClient.from('messages').select('id, content, media_url, media_type, created_at').in('id', ids);
+    const byId = new Map((rows ?? []).map((r: any) => [r.id, r]));
+    const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
+    const VIDEO = /\.(mp4|mov|m4v|3gp|webm)(\?|$)/i;
+    let sent = 0; const failed: string[] = [];
+    for (const id of ids) { // na ordem em que foram selecionadas
+      const m: any = byId.get(id);
+      if (!m?.media_url || !['image', 'document'].includes(String(m.media_type))) { failed.push(id); continue; }
+      const isVideo = VIDEO.test(m.media_url);
+      const caption = String(m.content ?? '').replace(/^👥 [^:]*:\s*/, '').replace(/^👥 .*$/, '').replace(/^(Foto|Vídeo|Figurinha)$/, '').trim();
+      const mediatype = isVideo ? 'video' : m.media_type === 'document' ? 'document' : 'image';
+      const r = await evo(`/message/sendMedia/${name}`, 'POST', {
+        number, mediatype, media: m.media_url, caption,
+        ...(mediatype === 'document' ? { fileName: caption || 'arquivo' } : {}),
+      });
+      if (!r.ok) { console.error('forward_many error', r.status, JSON.stringify(r.data).slice(0, 200)); failed.push(id); continue; }
+      const externalId = r.data?.key?.id ?? null;
+      const row = {
+        conversation_id: conv.id, sender_type: 'agent', agent_id: auth.user.id,
+        content: caption || (isVideo ? 'Vídeo' : ''), media_url: m.media_url, media_type: m.media_type,
+        external_id: externalId, delivery_status: 'sent',
+      };
+      const { data: existing } = externalId ? await admin.from('messages').select('id').eq('external_id', externalId).maybeSingle() : { data: null };
+      if (existing) await admin.from('messages').update({ agent_id: auth.user.id }).eq('id', existing.id);
+      else await admin.from('messages').insert(row);
+      sent++;
+      await new Promise((ok) => setTimeout(ok, 700)); // mantém a ordem no WhatsApp do cliente
+    }
+    await admin.from('conversations').update({ last_message_at: new Date().toISOString() }).eq('id', conv.id);
+    return json({ ok: sent > 0, sent, failed: failed.length });
+  }
+
+  // Reagir com emoji a uma mensagem (como no WhatsApp). emoji vazio tira a reação.
+  if (action === 'react') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const { data: m } = await userClient.from('messages')
+      .select('id, conversation_id, sender_type, external_id, conversations(whatsapp_instances(api_instance_key), contacts(is_group))')
+      .eq('id', body.messageId).maybeSingle();
+    const name = (m as any)?.conversations?.whatsapp_instances?.api_instance_key;
+    if (!m || !name) return json({ ok: false, error: 'Mensagem sem permissão' }, 403);
+    if (!m.external_id) return json({ ok: false, error: 'Esta mensagem não veio do WhatsApp' }, 400);
+    if ((m as any).conversations?.contacts?.is_group) return json({ ok: false, error: 'Reação em grupo não é feita pela central' }, 400);
+    const to = await destination(m.conversation_id, '');
+    const remoteJid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
+    const id = String(m.external_id).replace(/~[0-9a-f]{8}$/, ''); // cópia de mensagem entre números da loja
+    const reaction = typeof body.emoji === 'string' ? body.emoji.slice(0, 8) : '';
+    const r = await evo(`/message/sendReaction/${name}`, 'POST', { key: { remoteJid, fromMe: m.sender_type === 'agent', id }, reaction });
+    if (!r.ok) {
+      console.error('react error', r.status, JSON.stringify(r.data).slice(0, 300));
+      return json({ ok: false, error: `Falha no WhatsApp (${r.status})` }, 502);
+    }
+    return json({ ok: true });
+  }
+
+  // Encaminhar o comprovante (foto ou PDF) que o cliente mandou para o grupo "Comprovante"
+  if (action === 'forward') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const { data: m } = await userClient.from('messages')
+      .select('id, conversation_id, sender_type, content, media_url, media_type, created_at').eq('id', body.messageId).maybeSingle();
+    if (!m) return json({ ok: false, error: 'Mensagem sem permissão' }, 403);
+    if (!m.media_url || !['image', 'document'].includes(String(m.media_type))) return json({ ok: false, error: 'Só dá para encaminhar foto ou PDF' }, 400);
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key, short_name, name), contacts(name, phone, is_group)').eq('id', m.conversation_id).maybeSingle();
+    const inst = (conv as any)?.whatsapp_instances, ct = (conv as any)?.contacts;
+    if (!conv || !inst?.api_instance_key) return json({ ok: false, error: 'Conversa sem permissão' }, 403);
+    const { data: cfgRow } = await admin.rpc('get_app_config');
+    const groupJid = String(cfgRow?.comprovantes_group_jid ?? '');
+    if (!groupJid.endsWith('@g.us')) return json({ ok: false, error: 'Grupo de comprovantes não configurado' }, 400);
+    const { data: me } = await admin.from('profiles').select('full_name').eq('id', auth.user.id).maybeSingle();
+    const phone = String(ct?.phone ?? '').replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+    const when = new Date(m.created_at).toLocaleString('pt-BR', { timeZone: 'America/Araguaina', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const orig = String(m.content ?? '').trim();
+    const caption = `🧾 Comprovante — ${ct?.name ?? 'Cliente'}${phone ? ` · ${phone}` : ''}\n📱 ${inst.short_name ?? inst.name} · recebido ${when}` +
+      `${me?.full_name ? `\n👤 Encaminhado por ${me.full_name}` : ''}` +
+      (orig && m.media_type === 'image' && !/^(Foto|Figurinha)$/.test(orig) ? `\n💬 ${orig}` : '');
+    const fileName = m.media_type === 'document' ? (orig || 'comprovante.pdf') : undefined;
+    const r = await evo(`/message/sendMedia/${inst.api_instance_key}`, 'POST', {
+      number: groupJid, mediatype: m.media_type, media: m.media_url, caption, ...(fileName ? { fileName } : {}),
+    });
+    if (!r.ok) {
+      console.error('forward error', r.status, JSON.stringify(r.data).slice(0, 300));
+      return json({ ok: false, error: `Falha no WhatsApp (${r.status})` }, 502);
+    }
+    // Fica registrado na conversa do cliente (nota interna, o cliente não vê)
+    await admin.from('messages').insert({
+      conversation_id: m.conversation_id, sender_type: 'internal_note', agent_id: auth.user.id, delivery_status: 'sent',
+      content: `🧾 Comprovante encaminhado para o grupo "Comprovante"${me?.full_name ? ` por ${me.full_name}` : ''}.`,
+    });
+    return json({ ok: true });
   }
 
   // Postar foto/vídeo no STATUS (stories) do WhatsApp de um ou mais números da loja

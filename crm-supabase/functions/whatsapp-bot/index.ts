@@ -22,7 +22,7 @@ const NUM: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, 
 // Peças que só existem para menina / para menino (as que servem aos dois — conjunto, body, meia — ficam de fora)
 const FEMALE_ITEMS = /\b(vestid\w*|saias?|saia[- ]short\w*|tiaras?|lac(o|os|inho|inhos)|presilhas?|faixa de cabelo|faixinhas?|mai(o|os)|biquin\w*|calcinhas?|sutias?|sapatilhas?|collant\w*|tutu|roupa de (ballet|bale)|ballet|bale|bolsinha)\b/;
 // Móveis de bebê: já se sabe que é para bebê, então o robô não pergunta a idade
-const BABY_FURNITURE = /\b(ber[cç]os?|minicam\w*|mini[- ]cama\w*|roupeir\w*|guarda[- ]?roupas?|c[oô]modas?|trocador\w*|m[oó]veis|m[oó]vel|kit quarto|quarto de beb[eê]|dormit[oó]ri\w*|poltrona de amamenta\w*)\b/;
+const BABY_FURNITURE = /\b(ber[cç]os?|minicam\w*|mini[- ]cama\w*|roupeir\w*|guarda[- ]?roupas?|c[oô]modas?|trocador\w*|m[oó]veis|m[oó]vel|kit quarto|quartos?|quarto de beb[eê]|dormit[oó]ri\w*|poltrona de amamenta\w*)\b/;
 const MALE_ITEMS = /\b(cuecas?|sungas?|gravat\w*|suspensori\w*|ternos?|gravata borboleta)\b/;
 
 function detectGender(text: string): string | null {
@@ -116,10 +116,12 @@ Deno.serve(async (req) => {
   const { data: sess } = await admin.from('bot_sessions').select('*').eq('conversation_id', convId).maybeSingle();
   const since = new Date(Date.now() - HOURS_24).toISOString();
   const { data: msgs } = await admin.from('messages')
-    .select('id, sender_type, agent_id, content, media_type, external_id, created_at')
+    .select('id, sender_type, agent_id, content, media_type, external_id, created_at, transcript')
     .eq('conversation_id', convId).is('deleted_at', null).neq('sender_type', 'internal_note')
     .gte('created_at', since).order('created_at', { ascending: true });
   const list = msgs ?? [];
+  // Áudio transcrito: o robô lê o que o cliente falou
+  for (const m of list as any[]) if (m.transcript) m.content = m.transcript;
   const last = list[list.length - 1];
   if (!last || last.sender_type !== 'customer') return out({ skip: 'última mensagem não é do cliente' });
   if (body.external_id && last.external_id !== body.external_id && !dry) return out({ skip: 'chegou mensagem mais nova' });

@@ -192,7 +192,7 @@ Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escon
 `014_oculta_copia_hd_em_grupo.sql`.
 
 ## Grupo "Comprovante" (28/12/2026)
-Migração `015_grupo_comprovante.sql`, também só pelo número da **Natália**; todos os vendedores veem. Como traz dados de
+Migração `020_grupo_comprovante.sql`, também só pelo número da **Natália**; todos os vendedores veem. Como traz dados de
 pagamento, `whatsapp_groups.catalog_photos = false` deixa as fotos do grupo fora do catálogo (entram em `product_photos`
 como `skipped`, sem ir para a análise por IA). Na tela, `jea-audio.js` (`podeStatus`) não mostra "Postar no status" em
 grupo com "comprovante" no nome, nem quando a consulta do nome falha.
@@ -204,3 +204,39 @@ grupo com "comprovante" no nome, nem quando a consulta do nome falha.
 - No build (`N1` e `S1` em `assets/index-jea*.js`): fotos da conversa com `loading="lazy"` e altura reservada
   (`.jea-foto`, em `index.html`), então só baixam as que aparecem na tela. Ao trocar de conversa a tela vai direto ao fim,
   sem rolar por todas as fotos.
+
+## Auditoria de 28/12
+- Conversa duplicada (duas mensagens chegando juntas criavam duas conversas): 8 casos juntados; índice único
+  `conversations (contact_id, instance_id)` e o ingest reaproveita a conversa no erro 23505 (migração 015).
+- Fotos anteriores a 24/12 removidas do Storage (184 arquivos), das conversas e do catálogo de sugestões (131);
+  `history_cutoff` = 24/12. Cartão de sugestão esconde foto que não carrega.
+- Desempenho/acesso (migração 016): políticas com `(select auth.uid())`, índices em product_photos, e cadastro
+  ainda inativo não vê equipe, grupos nem endereço.
+- Robô: não pergunta idade para berço, roupeiro, guarda-roupa, cômoda e outros móveis de bebê.
+
+## Encaminhar comprovante (28/12)
+- Foto ou PDF do cliente ganha o botão 🧾 → confirma → `send-message {action:'forward', messageId}` envia ao grupo
+  "Comprovante" (`private.app_config.comprovantes_group_jid`) pelo mesmo número da conversa, com nome, telefone,
+  número da loja, hora e quem encaminhou. Fica uma nota interna na conversa do cliente.
+
+## Limpeza de mídias e vídeos (28/12)
+- `media-retention` (pg_cron diário 06:17 UTC): mídias com mais de 60 dias saem do Storage; a mensagem fica
+  (sem texto próprio vira "🗑️ Mídia apagada (mais de 60 dias)"). Protege `avatars/` e arquivo ainda usado por
+  mensagem mais nova; apaga também arquivos órfãos e fotos antigas do catálogo. Teste: `{dry:true}` (migração 017).
+- Vídeo (.mp4/.mov…, gravado como `document`) agora toca na conversa (`<video>` no bundle).
+
+## Menu, reações, comprovante, lembrete e transcrição (28/12)
+- Celular: toque longo no balão → menu (reagir ❤️👍😂😮🙏🥰, responder, copiar, ver foto, encaminhar comprovante,
+  apagar); arrastar o balão → responde marcando. Computador: botão direito. Reação: `send-message {action:'react'}`.
+- `receipt-check`: o webhook chama a cada foto/PDF de cliente; a IA (Claude Haiku) diz se é comprovante e lê valor,
+  recebedor, data, ID; nota interna com ✅/⚠️ (recebedor = `loja_recebedor`, ID repetido em `payment_receipts`).
+- `follow-up` (pg_cron 15 min, 8h–20h): loja falou por último há 3–20 h e o cliente vinha conversando → nota
+  `⏰ … [[jea-follow:…]]` com mensagem sugerida editável e botão "Enviar lembrete" (dois toques) + push
+  (`push-notify {action:'custom'}`). Nunca envia sozinho; 1 por conversa a cada 24 h.
+- `audio-transcribe`: áudio de cliente → transcrição em `messages.transcript` (segredo GROQ_API_KEY ou OPENAI_API_KEY),
+  aparece embaixo do áudio; depois chama robô e sugestão (o robô lê a transcrição). Sem chave, só repassa.
+
+## Encaminhar várias fotos/vídeos (28/12)
+- Toque longo numa foto/vídeo → "Selecionar para encaminhar" → toque nas outras (até 30) → "Encaminhar para…" →
+  busca o cliente → `send-message {action:'forward_many', messageIds, toConversationId}` envia na ordem, pelo número
+  da conversa de destino, com a legenda (sem o "👥 Nome:"). Vídeo vai como vídeo.
