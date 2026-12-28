@@ -229,3 +229,8 @@ Foto em HD chega em duas mensagens; a segunda, vazia, fica no banco mas é escon
   (`push-notify {action:'custom'}`). Nunca envia sozinho; 1 por conversa a cada 24 h.
 - `audio-transcribe`: áudio de cliente → transcrição em `messages.transcript` (segredo GROQ_API_KEY ou OPENAI_API_KEY),
   aparece embaixo do áudio; depois chama robô e sugestão (o robô lê a transcrição). Sem chave, só repassa.
+
+## Encaminhar várias fotos/vídeos (28/12)
+- Toque longo numa foto/vídeo → "Selecionar para encaminhar" → toque nas outras (até 30) → "Encaminhar para…" →
+  busca o cliente → `send-message {action:'forward_many', messageIds, toConversationId}` envia na ordem, pelo número
+  da conversa de destino, com a legenda (sem o "👥 Nome:"). Vídeo vai como vídeo.

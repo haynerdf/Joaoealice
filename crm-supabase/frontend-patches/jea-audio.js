@@ -1026,7 +1026,7 @@ function msgMenu(el, m) {
   const note = m.sender_type === 'internal_note';
   const cust = m.sender_type === 'customer';
   const canReact = !note && !!m.external_id && !String(m.content ?? '').startsWith('👥');
-  const canFwd = cust && m.media_url && (m.media_type === 'image' || m.media_type === 'document') && !VIDEO_RE.test(m.media_url);
+  const canFwd = cust && !String(m.content ?? '').startsWith('👥') && m.media_url && (m.media_type === 'image' || m.media_type === 'document') && !VIDEO_RE.test(m.media_url);
   const text = m.transcript || msgText(m);
   const items = [];
   if (!note) items.push(['↩️', 'Responder', () => reply(m)]);
@@ -1035,6 +1035,7 @@ function msgMenu(el, m) {
   }]);
   if (m.media_type === 'image' && m.media_url) items.push(['🔍', 'Ver foto', () => openPhoto(m.media_url)]);
   if (canFwd) items.push(['🧾', 'Encaminhar comprovante', () => forward(m, el)]);
+  if (!note && m.media_url && (m.media_type === 'image' || m.media_type === 'document')) items.push(['☑️', 'Selecionar para encaminhar', () => selStart(m)]);
   if (!m.id.startsWith('tmp-') && window.jeaApagarMensagem) items.push(['🗑️', 'Apagar', () => window.jeaApagarMensagem(m), '#dc2626']);
 
   const bg = document.createElement('div');
@@ -1073,6 +1074,7 @@ function msgMenu(el, m) {
     setTimeout(() => el.removeEventListener('click', b, { capture: true }), 500);
   };
   document.addEventListener('touchstart', (e) => {
+    if (SEL.on) return;
     const el = e.target.closest?.('.jea-msg');
     if (!el || !el._jeaMsg || e.touches.length !== 1) return;
     const m = el._jeaMsg;
@@ -1159,4 +1161,108 @@ function followup(el, content) {
   };
 }
 
-window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation, forward, msgMenu, react, followup };
+/* ------------------------------------------------------------------ selecionar várias fotos/vídeos e encaminhar */
+const SEL = { on: false, items: new Map(), bar: null };
+const isMedia = (m) => !!m && m.sender_type !== 'internal_note' && !!m.media_url && (m.media_type === 'image' || m.media_type === 'document');
+function selPaint() {
+  document.querySelectorAll('[data-jea-sel]').forEach((x) => { if (!SEL.items.has(x.dataset.jeaMid)) x.removeAttribute('data-jea-sel'); });
+  for (const id of SEL.items.keys()) document.querySelector(`[data-jea-mid="${CSS.escape(id)}"]`)?.setAttribute('data-jea-sel', '1');
+  if (!SEL.bar) return;
+  const n = SEL.items.size;
+  SEL.bar.querySelector('[data-n]').textContent = n ? `${n} selecionada${n > 1 ? 's' : ''}` : 'Toque nas fotos/vídeos';
+  const go = SEL.bar.querySelector('[data-go]');
+  go.disabled = !n; go.style.opacity = n ? '1' : '.5';
+}
+function selStart(m) {
+  SEL.on = true; SEL.items.clear();
+  if (isMedia(m)) SEL.items.set(m.id, m);
+  if (!SEL.bar) {
+    const b = document.createElement('div');
+    b.className = 'jea-selbar';
+    b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9990;display:flex;align-items:center;gap:8px;background:#0f172a;color:#fff;border-radius:14px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:14px';
+    b.innerHTML = `<button type="button" data-x style="width:34px;height:34px;border-radius:999px;background:#334155;font-size:16px">✕</button>
+      <span data-n style="flex:1;font-weight:600"></span>
+      <button type="button" data-go style="padding:9px 14px;border-radius:10px;background:#10b981;font-weight:700">Encaminhar para… ➤</button>`;
+    b.querySelector('[data-x]').onclick = selStop;
+    b.querySelector('[data-go]').onclick = () => SEL.items.size && pickConversation();
+    document.body.appendChild(b);
+    SEL.bar = b;
+  }
+  selPaint();
+  toast('Toque nas outras fotos/vídeos para selecionar', 2500);
+}
+function selStop() {
+  SEL.on = false; SEL.items.clear();
+  SEL.bar?.remove(); SEL.bar = null;
+  selPaint();
+}
+// Com a seleção ligada, tocar no balão marca/desmarca (não abre a foto nem toca o vídeo)
+document.addEventListener('click', (e) => {
+  if (!SEL.on) return;
+  const el = e.target.closest?.('.jea-msg');
+  if (!el || e.target.closest('.jea-selbar, .jea-pick')) return;
+  e.preventDefault(); e.stopPropagation();
+  const m = el._jeaMsg;
+  if (!isMedia(m)) { toast('Só fotos e vídeos podem ser encaminhados', 2000); return; }
+  if (SEL.items.has(m.id)) SEL.items.delete(m.id); else if (SEL.items.size < 30) SEL.items.set(m.id, m); else toast('Máximo de 30 por vez', 2500);
+  selPaint();
+}, true);
+setInterval(() => { if (SEL.on) selPaint(); }, 1200); // a lista se atualiza sozinha: mantém as marcas
+
+async function pickConversation() {
+  document.querySelectorAll('.jea-pick').forEach((x) => x.remove());
+  const ov = document.createElement('div');
+  ov.className = 'jea-pick';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center';
+  ov.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)">
+    <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #f1f5f9">
+      <b style="flex:1;font-size:15px;color:#0f172a">Encaminhar ${SEL.items.size} para…</b>
+      <button type="button" data-c style="width:32px;height:32px;border-radius:999px;background:#f1f5f9;font-size:16px">✕</button></div>
+    <div style="padding:10px 14px"><input data-q placeholder="Buscar cliente por nome ou telefone" style="width:100%;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:16px"></div>
+    <div data-l style="overflow-y:auto;flex:1;padding:0 6px 10px"><div style="padding:20px;text-align:center;color:#94a3b8;font-size:14px">Carregando…</div></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('[data-c]').onclick = () => ov.remove();
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+  let list = [];
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/conversations?select=id,last_message_at,contacts(name,phone,is_group,avatar_url),whatsapp_instances(short_name,api_instance_key)&order=last_message_at.desc.nullslast&limit=500`, {
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+    });
+    list = (await r.json()).filter((c) => c.contacts && !c.contacts.is_group);
+  } catch { /* */ }
+  const box = ov.querySelector('[data-l]'), q = ov.querySelector('[data-q]');
+  const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const render = () => {
+    const t = norm(q.value.trim()), d = q.value.replace(/\D/g, '');
+    const rows = list.filter((c) => !t || norm(c.contacts.name).includes(t) || (d.length >= 3 && String(c.contacts.phone ?? '').includes(d))).slice(0, 80);
+    box.innerHTML = rows.length ? rows.map((c) => `<button type="button" data-id="${esc(c.id)}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 8px;border-radius:10px">
+        <span style="position:relative;width:40px;height:40px;border-radius:999px;background:#e2e8f0;flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;color:#475569">${esc(String(c.contacts.name ?? '?').trim().charAt(0).toUpperCase())}${c.contacts.avatar_url ? `<img src="${esc(c.contacts.avatar_url)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ''}</span>
+        <span style="min-width:0;flex:1"><span style="display:block;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.contacts.name ?? c.contacts.phone)}</span>
+        <span style="display:block;font-size:12px;color:#64748b">${esc(c.contacts.phone ?? '')} · ${esc(c.whatsapp_instances?.short_name ?? '')}</span></span></button>`).join('')
+      : '<div style="padding:20px;text-align:center;color:#94a3b8;font-size:14px">Nenhum cliente encontrado</div>';
+  };
+  q.oninput = render;
+  render();
+  box.onclick = async (e) => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    const c = list.find((x) => x.id === b.dataset.id); if (!c) return;
+    const n = SEL.items.size;
+    if (!confirm(`Enviar ${n} ${n > 1 ? 'fotos/vídeos' : 'foto/vídeo'} para ${c.contacts.name ?? c.contacts.phone} (${c.whatsapp_instances?.short_name ?? ''})?`)) return;
+    ov.remove();
+    const ids = [...SEL.items.keys()];
+    selStop();
+    toast(`Enviando ${n}…`, 3000);
+    const res = await fetch(`${SB_URL}/functions/v1/send-message`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${accessToken()}` },
+      body: JSON.stringify({ action: 'forward_many', messageIds: ids, toConversationId: c.id }),
+    }).then((x) => x.json()).catch(() => ({ ok: false }));
+    if (res.ok) {
+      toast(`✅ ${res.sent} enviada${res.sent > 1 ? 's' : ''} para ${c.contacts.name ?? 'o cliente'}${res.failed ? ` (${res.failed} falharam)` : ''}`, 4000);
+      setTimeout(() => openConversation(c.id), 600);
+    } else toast(`Não foi possível enviar: ${res.error ?? 'tente de novo'}`, 6000);
+  };
+  setTimeout(() => q.focus(), 50);
+}
+
+window.jeaAudio = { player, mic, sugest, statusBtn, openPhoto, locBtn, reply, clearReply, enablePush, testPush, camBtn, cropper, openConversation, forward, msgMenu, react, followup, selStart, selStop };

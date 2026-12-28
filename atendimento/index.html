@@ -123,6 +123,10 @@
         .jea-msg .jea-del, .jea-msg .jea-rep, .jea-msg .jea-fwd { display: none !important; }
         .jea-msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
       }
+      /* Seleção de fotos/vídeos para encaminhar */
+      .jea-msg[data-jea-sel="1"] { outline: 3px solid #10b981; outline-offset: 2px; }
+      .jea-msg[data-jea-sel="1"]::after { content: "✓"; position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 999px;
+        background: #10b981; color: #fff; font-weight: 800; font-size: 14px; line-height: 24px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.25); z-index: 2; }
       /* Painel do cliente: nome e telefone maiores */
       .jea-pn-name { font-size: 19px !important; line-height: 1.25 !important; }
       .jea-pn-phone { font-size: 16px !important; }

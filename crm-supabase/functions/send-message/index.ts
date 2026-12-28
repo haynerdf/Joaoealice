@@ -152,6 +152,48 @@ Deno.serve(async (req) => {
     return json({ ok: true, message: msg });
   }
 
+  // Encaminhar várias fotos/vídeos (ex.: do grupo "Fotos produtos") para a conversa de um cliente
+  if (action === 'forward_many') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const ids: string[] = (Array.isArray(body.messageIds) ? body.messageIds : []).filter((x: unknown) => typeof x === 'string').slice(0, 30);
+    if (!ids.length) return json({ ok: false, error: 'Nenhuma foto selecionada' }, 400);
+    const { data: conv } = await userClient.from('conversations')
+      .select('id, whatsapp_instances(api_instance_key), contacts(phone, is_group)').eq('id', body.toConversationId).maybeSingle();
+    const name = (conv as any)?.whatsapp_instances?.api_instance_key;
+    if (!conv || !name) return json({ ok: false, error: 'Conversa de destino sem permissão' }, 403);
+    if ((conv as any).contacts?.is_group) return json({ ok: false, error: 'Escolha a conversa de um cliente, não um grupo' }, 400);
+    const { data: rows } = await userClient.from('messages').select('id, content, media_url, media_type, created_at').in('id', ids);
+    const byId = new Map((rows ?? []).map((r: any) => [r.id, r]));
+    const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
+    const VIDEO = /\.(mp4|mov|m4v|3gp|webm)(\?|$)/i;
+    let sent = 0; const failed: string[] = [];
+    for (const id of ids) { // na ordem em que foram selecionadas
+      const m: any = byId.get(id);
+      if (!m?.media_url || !['image', 'document'].includes(String(m.media_type))) { failed.push(id); continue; }
+      const isVideo = VIDEO.test(m.media_url);
+      const caption = String(m.content ?? '').replace(/^👥 [^:]*:\s*/, '').replace(/^👥 .*$/, '').replace(/^(Foto|Vídeo|Figurinha)$/, '').trim();
+      const mediatype = isVideo ? 'video' : m.media_type === 'document' ? 'document' : 'image';
+      const r = await evo(`/message/sendMedia/${name}`, 'POST', {
+        number, mediatype, media: m.media_url, caption,
+        ...(mediatype === 'document' ? { fileName: caption || 'arquivo' } : {}),
+      });
+      if (!r.ok) { console.error('forward_many error', r.status, JSON.stringify(r.data).slice(0, 200)); failed.push(id); continue; }
+      const externalId = r.data?.key?.id ?? null;
+      const row = {
+        conversation_id: conv.id, sender_type: 'agent', agent_id: auth.user.id,
+        content: caption || (isVideo ? 'Vídeo' : ''), media_url: m.media_url, media_type: m.media_type,
+        external_id: externalId, delivery_status: 'sent',
+      };
+      const { data: existing } = externalId ? await admin.from('messages').select('id').eq('external_id', externalId).maybeSingle() : { data: null };
+      if (existing) await admin.from('messages').update({ agent_id: auth.user.id }).eq('id', existing.id);
+      else await admin.from('messages').insert(row);
+      sent++;
+      await new Promise((ok) => setTimeout(ok, 700)); // mantém a ordem no WhatsApp do cliente
+    }
+    await admin.from('conversations').update({ last_message_at: new Date().toISOString() }).eq('id', conv.id);
+    return json({ ok: sent > 0, sent, failed: failed.length });
+  }
+
   // Reagir com emoji a uma mensagem (como no WhatsApp). emoji vazio tira a reação.
   if (action === 'react') {
     if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
