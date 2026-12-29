@@ -164,6 +164,13 @@
       .jea-tabcount { font-weight: 700; }
       /* celular: Anexar e Localização ficam dentro do ＋ para sobrar espaço para escrever */
       @media (max-width: 639px) { button[aria-label="Anexar"], span:has(> [aria-label="Enviar localização"]) { display: none !important; } }
+      /* links e localização clicáveis */
+      .jea-link { color: #027eb5; text-decoration: underline; word-break: break-all; }
+      .jea-loc-card { min-width: 210px; }
+      .jea-loc-txt { margin-bottom: 6px; }
+      .jea-loc-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 12px; border-radius: 10px;
+        background: #ffffff; border: 1px solid #cbd5e1; color: #0f766e; font-weight: 700; font-size: 14px; text-decoration: none; }
+      .jea-msg.bg-white .jea-loc-btn { background: #f0fdf4; border-color: #bbf7d0; }
       .jea-unread { box-shadow: 0 1px 3px rgba(37,211,102,.45); }
     </style>
   </head>
