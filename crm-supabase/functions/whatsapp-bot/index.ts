@@ -1,10 +1,11 @@
 // Edge Function — robô de atendimento inicial (pedido do dono em 24/12/2026).
 // Chamada pelo whatsapp-webhook a cada mensagem nova de cliente num número com bot_enabled = true.
-// Fluxo (uma pergunta por vez), só enquanto a conversa está SEM atendente:
+// Fluxo, só enquanto a conversa está SEM atendente (regras do dono em 29/12/2026: nunca perguntar menino ou menina;
+// perguntar a idade só quando o pedido é de roupa):
 //   1) "Olá, bom dia/boa tarde/boa noite! Bem-vindo(a) à João e Alice Kids… Em que podemos te ajudar?"
-//   2) "É para menino ou menina?"   (pula se o cliente já disse)
-//   3) "Qual a idade ou tamanho?"   (pula se o cliente já disse)
-//   4) "Perfeito! Uma atendente já vai te responder" + nota interna com o resumo para a equipe.
+//      (se o cliente já disse o que quer, no lugar da pergunta avisa que uma atendente vai responder)
+//   2) Pedido de roupa sem idade/tamanho: "Qual a idade ou o tamanho?"
+//   3) Nota interna com o resumo para a equipe. Nada mais vai ao cliente.
 // Para na hora se uma atendente assumir a conversa ou responder (pela central ou pelo celular).
 // Não recomeça na mesma conversa por 24 h. Segurança: cabeçalho x-sync-token.
 // Teste sem enviar nada: body { conversation_id, dry: true }.
@@ -21,9 +22,17 @@ const NUM: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, 
 
 // Peças que só existem para menina / para menino (as que servem aos dois — conjunto, body, meia — ficam de fora)
 const FEMALE_ITEMS = /\b(vestid\w*|saias?|saia[- ]short\w*|tiaras?|lac(o|os|inho|inhos)|presilhas?|faixa de cabelo|faixinhas?|mai(o|os)|biquin\w*|calcinhas?|sutias?|sapatilhas?|collant\w*|tutu|roupa de (ballet|bale)|ballet|bale|bolsinha)\b/;
-// Móveis de bebê: já se sabe que é para bebê, então o robô não pergunta a idade
+// Móveis de bebê: já se sabe que é para bebê, então a nota não precisa da idade
 const BABY_FURNITURE = /\b(ber[cç]os?|minicam\w*|mini[- ]cama\w*|roupeir\w*|guarda[- ]?roupas?|c[oô]modas?|trocador\w*|m[oó]veis|m[oó]vel|kit quarto|quartos?|quarto de beb[eê]|dormit[oó]ri\w*|poltrona de amamenta\w*)\b/;
 const MALE_ITEMS = /\b(cuecas?|sungas?|gravat\w*|suspensori\w*|ternos?|gravata borboleta)\b/;
+
+// Vestuário: só nestes pedidos o robô pergunta a idade (calçado, enxoval, móvel, brinquedo etc. não)
+const CLOTHES = /\b(roup(a|as|inha|inhas)|vestid\w*|saias?|saiotes?|shorts?|shortinhos?|bermudas?|calcas?|calcinhas?|cuecas?|camis\w*|blus\w*|bod(y|ys|ies)|macac\w*|macaquinhos?|conjunt\w*|pijam\w*|casac\w*|casaquinhos?|jaquet\w*|molet\w*|colet(e|es|inho|inhos)|sungas?|mai(o|os)|biquin\w*|croppeds?|regatas?|leggings?|jardineiras?|fantasias?|ternos?|looks?|mijao|mijoes|culotes?|sueter\w*|agasalhos?|collant\w*|tutu|meias|uniformes?)\b/;
+const NOT_CLOTHES = /\b(guarda[- ]?roupas?|roupas? de (cama|berco|banho)|saidas? (de |da )?maternidade)\b/g;
+function isClothes(need: string): boolean {
+  const t = norm(need).replace(NOT_CLOTHES, ' ');
+  return CLOTHES.test(t) && !BABY_FURNITURE.test(t);
+}
 
 function detectGender(text: string): string | null {
   const t = norm(text);
@@ -75,16 +84,12 @@ function greeting() {
 }
 
 const Q_NEED = 'Em que podemos te ajudar? O que você está procurando? 🛍️';
-const Q_GENDER = 'É para menino ou menina? 👦👧';
-const qAge = (g?: string) =>
-  `E qual a idade${g === 'menina' ? ' dela' : g === 'menino' ? ' dele' : ''} (ou o tamanho)? Ex.: recém-nascido, 6 meses, 2 anos 🎀`;
-const FINISH = 'Perfeito, obrigada! 🥰 Já anotei tudo aqui e uma de nossas atendentes vai te responder em instantes.';
+const Q_AGE = 'Qual a idade ou o tamanho? Ex.: recém-nascido, 6 meses, 2 anos 🎀';
+const NOTED = 'Já recebemos sua mensagem e uma de nossas atendentes vai te responder em instantes. 🥰';
 
-function nextQuestion(d: any): { text: string; step: string } {
-  if (!d.need) return { text: Q_NEED, step: 'need' };
-  if (!d.gender) return { text: Q_GENDER, step: 'gender' };
-  if (!d.age && !BABY_FURNITURE.test(norm(String(d.need ?? '')))) return { text: qAge(d.gender), step: 'age' };
-  return { text: FINISH, step: 'done' };
+function nextStepOf(d: any): 'need' | 'age' | 'done' {
+  if (!d.need) return 'need';
+  return isClothes(String(d.need)) && !d.age ? 'age' : 'done';
 }
 
 function describe(m: any) {
@@ -162,22 +167,22 @@ Deno.serve(async (req) => {
   const said = burst.filter((m) => m.media_type || meaningful(m.content ?? '')).map(describe).join(' / ') || burst.map(describe).join(' / ');
 
   const step = isNew ? 'start' : sess.step;
-  if (step === 'start') {
+  // Respondeu à saudação só com "oi / tudo bem": espera o cliente dizer o que procura, sem mandar nada
+  if (!isNew && !data.need && !meaningful(text) && !burst.some((m) => m.media_type)) return out({ skip: 'cliente ainda não disse o que procura' });
+  if (isNew) {
     if (meaningful(text) || burst.some((m) => m.media_type === 'image')) data.need = said;
-  } else if (step === 'need') data.need = said;
-  else if (step === 'gender') data.gender = detectGender(text) ?? said;
-  else if (step === 'age') data.age = detectAge(text) ?? said;
-  // Pedido ainda vago (só foto/saudação) e agora o cliente disse o produto → completa
-  if (step !== 'start' && step !== 'need' && meaningful(text) && (!data.need || !meaningful(String(data.need).replace(/\(mandou (foto|áudio)\)/g, '')))) {
-    data.need = data.need ? `${data.need} / ${text}` : text;
-  }
+  } else if (step === 'age') data.age = detectAge(text) ?? said;
+  else data.need = data.need ? `${data.need} / ${said}` : said;
   data.gender ??= detectGender(text) ?? undefined;
   data.age ??= detectAge(text) ?? undefined;
 
-  const q = nextQuestion(data);
-  const reply = isNew ? `Olá, ${greeting()}! 😊 Bem-vindo(a) à João e Alice Kids! 💕\n${q.text}` : q.text;
+  // Vai ao cliente: a mensagem inicial e, se for roupa sem idade, a pergunta da idade. Com o pedido completo, só a nota.
+  const nextStep = nextStepOf(data);
+  const reply = isNew
+    ? `Olá, ${greeting()}! 😊 Bem-vindo(a) à João e Alice Kids! 💕\n${nextStep === 'need' ? Q_NEED : nextStep === 'age' ? Q_AGE : NOTED}`
+    : nextStep === 'age' ? Q_AGE : null;
 
-  if (dry) return out({ dry: true, step_atual: step, proximo: q.step, reply, data });
+  if (dry) return out({ dry: true, step_atual: step, proximo: nextStep, reply, data });
 
   // Trava: só uma execução avança a conversa
   const now = new Date().toISOString();
@@ -189,29 +194,31 @@ Deno.serve(async (req) => {
     if (!lock?.length) return out({ skip: 'outra execução já respondeu' });
   }
 
-  const number = contact?.wa_lid && (!contact.phone || contact.phone === contact.wa_lid) ? `${contact.wa_lid}@lid` : contact?.phone;
-  const r = await fetch(`${String(cfg.evolution_api_url).replace(/\/$/, '')}/message/sendText/${inst.api_instance_key}`, {
-    method: 'POST',
-    headers: { apikey: String(cfg.evolution_api_key), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ number, text: reply, delay: 1200 }),
-  });
-  const res = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    await admin.from('bot_sessions').update({ step: isNew ? 'handed' : sess.step, updated_at: new Date().toISOString(), done_at: isNew ? now : null }).eq('conversation_id', convId);
-    return out({ erro: `Evolution ${r.status}`, detalhe: JSON.stringify(res).slice(0, 300) });
-  }
-  const extId: string | null = res?.key?.id ?? null;
-  if (extId) {
-    data.sent_ids = [...(data.sent_ids ?? []), extId];
-    await admin.from('messages').upsert({
-      conversation_id: convId, sender_type: 'agent', agent_id: null, content: reply,
-      external_id: extId, delivery_status: 'sent',
-    }, { onConflict: 'external_id', ignoreDuplicates: true });
+  if (reply) {
+    const number = contact?.wa_lid && (!contact.phone || contact.phone === contact.wa_lid) ? `${contact.wa_lid}@lid` : contact?.phone;
+    const r = await fetch(`${String(cfg.evolution_api_url).replace(/\/$/, '')}/message/sendText/${inst.api_instance_key}`, {
+      method: 'POST',
+      headers: { apikey: String(cfg.evolution_api_key), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ number, text: reply, delay: 1200 }),
+    });
+    const res = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      await admin.from('bot_sessions').update({ step: 'handed', updated_at: new Date().toISOString(), done_at: now }).eq('conversation_id', convId);
+      return out({ erro: `Evolution ${r.status}`, detalhe: JSON.stringify(res).slice(0, 300) });
+    }
+    const extId: string | null = res?.key?.id ?? null;
+    if (extId) {
+      data.sent_ids = [...(data.sent_ids ?? []), extId];
+      await admin.from('messages').upsert({
+        conversation_id: convId, sender_type: 'agent', agent_id: null, content: reply,
+        external_id: extId, delivery_status: 'sent',
+      }, { onConflict: 'external_id', ignoreDuplicates: true });
+    }
   }
 
-  const finished = q.step === 'done';
+  const finished = nextStep === 'done';
   await admin.from('bot_sessions').update({
-    step: q.step, data, updated_at: new Date().toISOString(), done_at: finished ? new Date().toISOString() : null,
+    step: nextStep, data, updated_at: new Date().toISOString(), done_at: finished ? new Date().toISOString() : null,
   }).eq('conversation_id', convId);
 
   if (finished) {
@@ -228,5 +235,5 @@ Deno.serve(async (req) => {
       });
     } catch (e) { console.error('sugestão de foto', String(e)); }
   }
-  return out({ enviado: true, step: q.step, data });
+  return out({ enviado: !!reply, step: nextStep, data });
 });
