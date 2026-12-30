@@ -175,15 +175,27 @@ async function startRecording(el) {
     toast('Este navegador não grava áudio. Use o Chrome, Edge ou Safari atualizado.');
     return;
   }
+  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  } catch {
-    toast('Libere o microfone para a central no navegador (cadeado ao lado do endereço) e tente de novo.');
+  } catch (err) {
+    // Sem permissão ou microfone ocupado (ligação, outro app gravando)
+    const busy = /NotReadable|Abort|TrackStart/i.test(String(err?.name));
+    toast(busy ? 'O microfone está sendo usado por outro app (ligação, WhatsApp ou gravador). Feche e tente de novo.'
+      : iOS ? 'Microfone bloqueado. No iPhone: Ajustes › Apps › Safari › Microfone › Permitir (ou toque em "aA" ao lado do endereço › Ajustes do Site › Microfone). Depois feche e abra a central.'
+        : 'Microfone bloqueado. Toque no cadeado ao lado do endereço › Permissões › Microfone › Permitir, e tente de novo.');
     return;
   }
-  const mime = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
-  const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  // iPhone mais antigo não grava WebM: cai para MP4/AAC
+  const order = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+  const mime = order.find((t) => MediaRecorder.isTypeSupported?.(t));
+  let mr;
+  try { mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+  catch {
+    try { mr = new MediaRecorder(stream); }
+    catch { stream.getTracks().forEach((t) => t.stop()); toast('Não foi possível iniciar a gravação neste celular. Atualize o navegador e tente de novo.'); return; }
+  }
   const chunks = [];
   let send = false;
   const started = Date.now();
@@ -215,13 +227,15 @@ async function startRecording(el) {
     finish();
     const type = (mr.mimeType || mime || 'audio/webm').split(';')[0];
     const blob = new Blob(chunks, { type });
-    if (!send || blob.size < 1000) return;
+    if (!send) return;
+    if (blob.size < 1000) { toast(chunks.length ? 'Áudio muito curto. Grave de novo.' : 'O celular não gravou nada. Feche a central, abra de novo e tente outra vez.'); return; }
     const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
     el._jea?.onFile?.(new File([blob], `audio-${Date.now()}.${ext}`, { type }));
   };
   bar.querySelector('[data-x]').onclick = () => { send = false; mr.stop(); };
-  bar.querySelector('[data-ok]').onclick = () => { send = true; mr.stop(); };
-  mr.start(250);
+  bar.querySelector('[data-ok]').onclick = () => { send = true; try { mr.requestData?.(); } catch {} mr.stop(); };
+  mr.onerror = () => { toast('A gravação parou com erro. Tente de novo.'); };
+  try { mr.start(1000); } catch { finish(); toast('Não foi possível iniciar a gravação. Tente de novo.'); }
 }
 
 
