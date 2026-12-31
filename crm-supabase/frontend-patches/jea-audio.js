@@ -854,11 +854,31 @@ async function locSheet(convId) {
 }
 
 /* várias fotos/vídeos de uma vez */
+// Foto do iPhone (HEIC) ou muito grande → JPEG de até 2048 px (o WhatsApp aceita e envia mais rápido)
+async function prepImage(f) {
+  if (!f.type.startsWith('image/') || f.type === 'image/gif') return f;
+  if ((f.type === 'image/jpeg' || f.type === 'image/png') && f.size <= 1.5 * 1024 * 1024) return f;
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+    if (!blob) return f;
+    return new File([blob], f.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch { return f; }
+}
 function album(o) {
+  // No iPhone o seletor só avisa a escolha se o campo estiver na página
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'image/*,video/*'; inp.multiple = true;
+  inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+  document.body.appendChild(inp);
+  setTimeout(() => inp.remove(), 10 * 60_000);
   inp.onchange = async () => {
     const files = [...(inp.files || [])].slice(0, 30);
+    inp.remove();
     if (!files.length) return;
     const big = files.filter((f) => f.size > 15 * 1024 * 1024);
     if (big.length) { toast(`${big.length} arquivo(s) passam de 15 MB e ficaram de fora`, 5000); }
@@ -880,9 +900,10 @@ function album(o) {
       for (let i = 0; i < ok.length; i++) {
         const f = ok[i];
         go.textContent = `Enviando ${i + 1} de ${ok.length}…`;
-        const type = f.type.startsWith('image') ? 'image' : 'document';
-        const r = await Promise.resolve(o.send(i === 0 ? cap : '', { type, name: f.name, url: URL.createObjectURL(f), file: f })).catch(() => false);
-        if (r !== false) sent++;
+        const isImg = f.type.startsWith('image') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name);
+        const file = isImg ? await prepImage(f) : f;
+        const r = await Promise.resolve(o.send(i === 0 ? cap : '', { type: isImg ? 'image' : 'document', name: file.name, url: URL.createObjectURL(file), file })).catch(() => false);
+        if (r !== false && r !== undefined) sent++;
       }
       urls.forEach((u) => URL.revokeObjectURL(u));
       s.close();
