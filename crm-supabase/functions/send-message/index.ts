@@ -161,10 +161,36 @@ Deno.serve(async (req) => {
     const name = (conv as any)?.whatsapp_instances?.api_instance_key;
     if (!conv || !name || (conv as any).contacts?.is_group) return json({ ok: false });
     const number = await destination(conv.id, (conv as any).contacts?.phone ?? '');
-    const presence = body.presence === 'paused' ? 'paused' : 'composing';
+    const presence = ['paused', 'recording'].includes(body.presence) ? body.presence : 'composing';
     // @ts-ignore EdgeRuntime existe no Supabase (a Evolution segura a resposta pelo tempo do "delay")
-    EdgeRuntime.waitUntil(evo(`/chat/sendPresence/${name}`, 'POST', { number, presence, delay: presence === 'composing' ? 4000 : 500 })
+    EdgeRuntime.waitUntil(evo(`/chat/sendPresence/${name}`, 'POST', { number, presence, delay: presence === 'paused' ? 500 : 4000 })
       .then((r) => { if (!r.ok) console.error('presence', r.status, JSON.stringify(r.data).slice(0, 200)); }));
+    return json({ ok: true });
+  }
+
+  // Editar mensagem de texto enviada pela loja (o WhatsApp aceita até 15 min depois do envio)
+  if (action === 'edit') {
+    if (!evolutionReady) return json({ ok: false, error: 'WhatsApp não configurado' });
+    const text = String(body.text ?? '').trim();
+    if (!text || text.length > 4000) return json({ ok: false, error: 'Texto vazio' }, 400);
+    const { data: msg } = await userClient.from('messages')
+      .select('id, sender_type, external_id, media_url, created_at, deleted_at, conversation_id, conversations(whatsapp_instances(api_instance_key))')
+      .eq('id', body.messageId).maybeSingle();
+    const m = msg as any;
+    if (!m) return json({ ok: false, error: 'Mensagem não encontrada' }, 404);
+    if (m.sender_type !== 'agent' || !m.external_id || m.media_url || m.deleted_at) return json({ ok: false, error: 'Só dá para editar texto enviado pela loja' }, 400);
+    if (Date.now() - new Date(m.created_at).getTime() > 15 * 60_000) return json({ ok: false, error: 'Passou de 15 minutos: o WhatsApp não deixa mais editar' }, 400);
+    const name = m.conversations?.whatsapp_instances?.api_instance_key;
+    const to = await destination(m.conversation_id, '');
+    if (!name || !to) return json({ ok: false, error: 'Conversa sem número' }, 400);
+    const remoteJid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
+    const id = String(m.external_id).split('~')[0];
+    const r = await evo(`/chat/updateMessage/${name}`, 'POST', { number: to, key: { remoteJid, fromMe: true, id }, text });
+    if (!r.ok) {
+      console.error('edit', r.status, JSON.stringify(r.data).slice(0, 300));
+      return json({ ok: false, error: 'O WhatsApp recusou a edição' });
+    }
+    await admin.from('messages').update({ content: text, edited_at: new Date().toISOString() }).eq('id', m.id);
     return json({ ok: true });
   }
 

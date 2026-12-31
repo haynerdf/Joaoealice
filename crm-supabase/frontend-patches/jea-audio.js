@@ -90,12 +90,15 @@ function player(el, url, mine) {
         `<span class="w-[3px] rounded-full" style="height:${6 + ((i * 7) % 13) + (i % 3) * 3}px"></span>`).join('')}</div>
       <div class="flex justify-between text-[10px] text-slate-500"><span data-t>0:00</span><a data-d class="underline" style="display:none" target="_blank" rel="noreferrer">baixar</a></div>
     </div>
-    <button type="button" data-s class="shrink-0 rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-700" style="display:none">1x</button>`;
+    <button type="button" data-s class="shrink-0 rounded-full bg-black/10 px-2 py-1 text-[11px] font-bold text-slate-700" title="Velocidade do áudio">1×</button>`;
   const btn = el.querySelector('[data-b]'), wave = el.querySelector('[data-w]'), t = el.querySelector('[data-t]');
   const speedBtn = el.querySelector('[data-s]'), dl = el.querySelector('[data-d]');
   const bars = [...wave.children];
   const off = mine ? 'rgba(6,78,59,.25)' : '#cbd5e1';
-  let audio = null, state = 'idle', speed = 1, triedDecode = false;
+  let audio = null, state = 'idle', triedDecode = false;
+  let speed = (() => { try { const v = Number(localStorage.getItem('jea.audioSpeed')); return SPEEDS.includes(v) ? v : 1; } catch { return 1; } })();
+  const speedLabel = (v) => String(v).replace('.', ',') + '×';
+  speedBtn.textContent = speedLabel(speed);
 
   const paint = () => {
     const d = audio && isFinite(audio.duration) ? audio.duration : 0;
@@ -137,7 +140,6 @@ function player(el, url, mine) {
         triedDecode = true;
         await attach(await playableUrl(url, true)).play();
       }
-      speedBtn.style.display = '';
     } catch {
       state = 'error';
       t.textContent = 'Não foi possível tocar';
@@ -153,7 +155,8 @@ function player(el, url, mine) {
   };
   speedBtn.onclick = () => {
     speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-    speedBtn.textContent = speed + 'x';
+    speedBtn.textContent = speedLabel(speed);
+    try { localStorage.setItem('jea.audioSpeed', String(speed)); } catch {}
     if (audio) audio.playbackRate = speed;
   };
 }
@@ -215,9 +218,16 @@ async function startRecording(el) {
     <button type="button" data-ok class="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm hover:bg-emerald-600" aria-label="Enviar áudio">${ICON.send}</button>`;
   row.appendChild(bar);
   const timer = setInterval(() => { bar.querySelector('[data-t]').textContent = fmt((Date.now() - started) / 1000); }, 250);
+  // "gravando áudio…" para o cliente enquanto grava
+  const convId = el._jea?.conv;
+  const rec = () => presence(convId, 'recording');
+  rec();
+  const recTimer = setInterval(rec, 6000);
 
   const finish = () => {
     clearInterval(timer);
+    clearInterval(recTimer);
+    presence(convId, 'paused');
     bar.remove();
     row.style.position = prevPos;
     stream.getTracks().forEach((t) => t.stop());
@@ -702,6 +712,26 @@ setTimeout(refreshSubscription, 4000);
   });
 })();
 
+/* ------------------------------------------------------------------ editar mensagem enviada (até 15 min) */
+function editMsg(m) {
+  const old = String(m.content || '').replace(/\n?\s*✏️ editada$/, '');
+  const s = sheet('✏️ Editar mensagem', `
+    <div style="font-size:12px;color:#64748b;margin-bottom:6px">O cliente vê a mensagem corrigida, com a marca "editada". Dá para editar até 15 minutos depois de enviar.</div>
+    <textarea data-t rows="5" style="${INP};margin-bottom:12px">${esc(old)}</textarea>
+    <button type="button" data-go style="${BTN}">Salvar edição</button>`);
+  const t = s.body.querySelector('[data-t]'), go = s.body.querySelector('[data-go]');
+  setTimeout(() => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 50);
+  go.onclick = async () => {
+    const text = t.value.trim();
+    if (!text || text === old) { s.close(); return; }
+    go.disabled = true; go.textContent = 'Salvando…';
+    const r = await sendFn({ action: 'edit', messageId: m.id, text });
+    s.close();
+    toast(r.ok ? '✏️ Mensagem editada' : (r.error || 'Não foi possível editar'), 3500);
+    if (r.ok && window.jeaRefresh) window.jeaRefresh();
+  };
+}
+
 /* ------------------------------------------------------------------ fixar conversa no topo */
 function pinMenu(el) {
   const id = el.dataset.jeaConv, pinned = el.dataset.jeaPin === '1';
@@ -713,6 +743,7 @@ function pinMenu(el) {
   ov.innerHTML = `<div style="background:#fff;width:100%;max-width:420px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))">
     <div style="font-weight:700;color:#0f172a;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</div>
     <button type="button" data-a="pin" style="width:100%;text-align:left;padding:12px;border-radius:10px;font-size:15px;background:#f8fafc;margin-bottom:6px">${pinned ? '📌 Desafixar conversa' : '📌 Fixar no topo'}</button>
+    <button type="button" data-a="unread" style="width:100%;text-align:left;padding:12px;border-radius:10px;font-size:15px;background:#f8fafc;margin-bottom:6px">🟢 Marcar como não lida</button>
     <button type="button" data-a="x" style="width:100%;padding:12px;border-radius:10px;font-size:15px;color:#64748b">Cancelar</button></div>`;
   document.body.appendChild(ov);
   ov.onclick = (e) => {
@@ -723,22 +754,29 @@ function pinMenu(el) {
       window.jeaUpdateConv(id, { pinned_at: pinned ? null : new Date().toISOString() });
       toast(pinned ? 'Conversa desafixada' : '📌 Conversa fixada no topo', 2200);
     }
+    if (a === 'unread' && window.jeaUpdateConv) {
+      window.jeaUpdateConv(id, { unread_count: 1 });
+      toast('🟢 Marcada como não lida', 2200);
+    }
   };
 }
 
 /* ------------------------------------------------------------------ "digitando…" para o cliente */
 const typingAt = new Map();
+function presence(convId, kind) {
+  const token = accessToken();
+  if (!convId || !token) return;
+  fetch(`${SB_URL}/functions/v1/send-message`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action: 'presence', conversationId: convId, presence: kind }),
+  }).catch(() => {});
+}
 function typing(convId) {
   if (!convId) return;
   const now = Date.now();
   if (now - (typingAt.get(convId) ?? 0) < 6000) return; // no máximo a cada 6 s
   typingAt.set(convId, now);
-  const token = accessToken();
-  if (!token) return;
-  fetch(`${SB_URL}/functions/v1/send-message`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ action: 'presence', conversationId: convId, presence: 'composing' }),
-  }).catch(() => {});
+  presence(convId, 'composing');
 }
 
 /* ------------------------------------------------------------------ folha (bottom sheet) genérica */
@@ -1435,6 +1473,9 @@ function msgMenu(el, m) {
   if (m.media_type === 'image' && m.media_url) items.push(['🔍', 'Ver foto', () => openPhoto(m.media_url)]);
   if (canFwd) items.push(['🧾', 'Encaminhar comprovante', () => forward(m, el)]);
   if (!note && m.media_url && (m.media_type === 'image' || m.media_type === 'document')) items.push(['☑️', 'Selecionar para encaminhar', () => selStart(m)]);
+  const editable = m.sender_type === 'agent' && !m.media_url && m.external_id && text && !text.startsWith('📍')
+    && Date.now() - new Date(m.created_at).getTime() < 14.5 * 60_000;
+  if (editable) items.push(['✏️', 'Editar mensagem', () => editMsg(m)]);
   if (!m.id.startsWith('tmp-') && window.jeaApagarMensagem) items.push(['🗑️', 'Apagar', () => window.jeaApagarMensagem(m), '#dc2626']);
 
   const bg = document.createElement('div');

@@ -186,6 +186,17 @@ export async function ingestEvolutionEvent(
     await markDeleted(admin, proto.key.id);
     return { handled: 'revoke' };
   }
+  // Mensagem editada (no celular ou pela central) → troca o texto e marca "editada"
+  if (proto && (proto.type === 14 || proto.type === 'MESSAGE_EDIT') && proto.key?.id) {
+    const em = proto.editedMessage ?? {};
+    const text = em.conversation ?? em.extendedTextMessage?.text ?? em.imageMessage?.caption ?? null;
+    if (text != null) {
+      const baseId = String(proto.key.id);
+      await admin.from('messages').update({ content: text, edited_at: new Date().toISOString() })
+        .or(`external_id.eq.${baseId},external_id.like.${baseId}~*`);
+    }
+    return { handled: 'edit' };
+  }
   let content: string = m.conversation ?? m.extendedTextMessage?.text ?? '';
   let media_type: string | null = null;
   let media_url: string | null = null;
