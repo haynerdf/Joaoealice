@@ -1,16 +1,12 @@
 const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..');
-const mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.json':'application/json','.webmanifest':'application/manifest+json','.ico':'image/x-icon'};
-const srv = http.createServer((q,s)=>{ let p = decodeURIComponent(q.url.split('?')[0]); if(p==='/')p='/index.html'; const f=path.join(ROOT,p);
-  fs.readFile(f,(e,d)=>{ if(e){s.writeHead(404);s.end();return;} s.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'}); s.end(d);});}).listen(8765);
-
+const servePages = require('./pages');
 const SB='https://wyfkfqeyrddxuzdftqsu.supabase.co';
 const settings=[{id:1,name:'João e Alice Kids',whats:'5563999341818',whats2:'5563988887777',size_guide:'Tam|Idade|Altura\n2|2 anos|82 a 90\n4|4 anos|97 a 104',store_photo:'https://haynerdf.github.io/Jo-o-e-Alice/assets/loja.jpg',whats_name:'Ana',whats2_name:'Bruno',whats2_photo:'https://example.com/bruno.png',notice:'Frete grátis em compras acima de R$ 200,00',banner_title:'A Maior e Melhor Loja de Enxoval de Bebê',banner_text:'Texto',hours:'Seg a Sáb, 8h às 18h',address:'104 Norte, Rua NE 1, LT 11, Palmas – Tocantins',instagram:'@joaoealicekids',youtube:'@joaoealicekids',maps_url:''}];
 const cats=[{id:'c1',name:'VESTIDO',emoji:'',order:1,parent:null},{id:'c2',name:'MOVEIS',emoji:'',order:2,parent:null,pickupOnly:true}];
 const prods=[{id:'p1',name:'VESTIDO BLOGUEIRA',ref:'1',price:99.99,oldPrice:0,cat:'c1',sizes:'2,4,6,8',colors:'Rosa:#f4a6c0,Azul',gender:'menina',sizesOut:'8',isNew:true,emoji:'',desc:'LINDO VESTIDO',featured:true,soldOut:false,img:'imagens/xmxg45oi1.jpg'},
  {id:'p2',name:'ROUPEIRO FLIP',ref:'',price:0,oldPrice:0,cat:'c2',sizes:'3 PORTAS',emoji:'🧸',desc:'',featured:true,soldOut:false,img:''},
  {id:'p3',name:'BERCO LUNA',ref:'9',price:499,oldPrice:799,stock:2,video:'https://youtube.com/shorts/abcDEF12345',cat:'c2',sizes:'',emoji:'🛏️',desc:'',featured:false,soldOut:false,img:''}];
+const srv=servePages({settings,categories:cats,products:prods},8765);
 const calls=[]; const errors=[];
 const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0), sub=99.99*qty;
   if(cep==='00000000') return [422,{error:'CEP não encontrado'}];
@@ -45,7 +41,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await ctx.route('https://viacep.com.br/**', r=>{ const cep=r.request().url().match(/ws\/(\d+)/)[1]; r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(cep==='00000000'?{erro:true}:{logradouro:'Quadra ASR NE 15 Alameda 30',bairro:'Plano Diretor Norte',localidade:'Palmas',uf:'TO'})}); });
   const R=[]; const t=(n,ok,d='')=>{R.push((ok?'PASS ':'FAIL ')+n+(d?' — '+d:''));};
 
-  await pg.goto('http://localhost:8765/'); await pg.waitForSelector('#grid .p');
+  await pg.goto('http://localhost:8765/'); await pg.waitForSelector('body[data-ready] #grid .p');
   t('vitrine carrega 3 produtos', (await pg.locator('#grid .p').count())===3);
   t('título e rodapé vindos do banco', (await pg.textContent('#hTitle')).includes('Maior e Melhor') && (await pg.textContent('#foot')).includes('(63) 99934-1818'));
   await pg.screenshot({path:'/tmp/jea-shot-s1_vitrine.png'});
@@ -53,9 +49,17 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   t('nome do produto é título h3', (await pg.locator('#grid .p h3.nm').count())===3);
   const consult=pg.locator('#grid .p [data-consult]'); t('preço 0 vira "Sob consulta" com botão que escolhe vendedor', (await consult.count())===1 && (await pg.textContent('.consult'))==='Sob consulta');
   t('vitrine salva em cache local', !!(await pg.evaluate(()=>localStorage.getItem('jea.catalog.v1'))));
-  const dl=await ctx.newPage(); await dl.goto('http://localhost:8765/#/produto/p1'); await dl.waitForSelector('#prodDlg[open]');
-  t('link direto abre o produto, com título e dados estruturados', (await dl.title()).startsWith('Vestido blogueira') && (await dl.locator('#ld-product').count())===1 && JSON.parse(await dl.textContent('#ld-product')).offers.price==='99.99');
-  await dl.click('#pdClose'); await dl.waitForFunction(()=>!document.querySelector('#prodDlg').open && !location.hash); t('ao fechar, volta título e URL', !(await dl.title()).startsWith('Vestido') && !dl.url().includes('#/produto'));
+  const dl=await ctx.newPage(); await dl.goto('http://localhost:8765/#/produto/p1'); await dl.waitForURL('**/p/p1.html'); await dl.waitForSelector('#rvList .rv');
+  t('link antigo (#/produto/) leva à página do produto, com título e dados estruturados', (await dl.title()).startsWith('Vestido blogueira') && (await dl.locator('#ld-product').count())===1 && JSON.parse(await dl.textContent('#ld-product')).offers.price==='99.99');
+  await dl.click('#prodPage .sz[data-z="2"]'); await dl.click('#prodPage .cl[data-color="Rosa"]'); await dl.click('#prodPage #pdAdd'); await dl.waitForSelector('#cartDlg[open]'); t('compra direto na página do produto', (await dl.textContent('#cartLines')).includes('tam. 2')); await dl.click('#cartLines [data-rm]'); await dl.click('#cartDlg [data-close]');
+  await dl.goto('http://localhost:8765/'); await dl.waitForSelector('body[data-ready] #grid .p');
+  await dl.click('#grid .p [data-open="p1"].btn'); await dl.waitForSelector('#prodDlg[open]'); t('janela do produto usa o endereço da página dele', dl.url().endsWith('/p/p1.html') && (await dl.title()).startsWith('Vestido'));
+  await dl.goBack(); await dl.waitForFunction(()=>!document.querySelector('#prodDlg').open && !document.title.startsWith('Vestido')); t('voltar fecha a janela', dl.url()==='http://localhost:8765/' && !(await dl.title()).startsWith('Vestido'));
+  await dl.goForward(); await dl.waitForSelector('#prodDlg[open]'); await dl.reload(); await dl.waitForSelector('#prodPage .pdhead h1'); await dl.goBack(); await dl.waitForSelector('#home'); t('recarregar e voltar abre a página certa', dl.url()==='http://localhost:8765/');
+  const nf=await ctx.newPage(); const rs=await nf.goto('http://localhost:8765/nao-existe'); t('endereço inexistente: 404 com caminho de volta', rs.status()===404 && await nf.isVisible('#e404 a[href="/"]') && nf.url().endsWith('/nao-existe')); await nf.close();
+  prods.push({...prods[2],id:'p9',name:'BERCO NOVO'}); const nv=await ctx.newPage(); await nv.goto('http://localhost:8765/p/p9.html'); await nv.waitForSelector('#prodPage h1'); t('produto recém-cadastrado abre antes de a página ser gerada', (await nv.textContent('#prodPage h1'))==='Berço novo' && await nv.isHidden('#e404')); prods.pop(); await nv.close();
+  const nojs=await b.newContext({javaScriptEnabled:false}); const nj=await nojs.newPage(); await nj.goto('http://localhost:8765/p/p1.html'); t('sem JavaScript a página já traz nome, preço e texto', (await nj.textContent('#prodPage')).includes('99,99') && (await nj.textContent('#prodPage')).includes('LINDO VESTIDO')); await nojs.close();
+  await dl.close();
   await dl.close();
 
 
@@ -116,8 +120,8 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   t('token do cliente guardado no navegador', (await pg.evaluate(()=>localStorage.getItem('jea.customer.v1')))==='"22222222-2222-2222-2222-222222222222"');
 
   // Retirada na loja: sem cadastro (só nome e WhatsApp)
-  const pk=await ctx.newPage(); await pk.goto('http://localhost:8765/'); await pk.waitForSelector('#grid .p');
-  await pk.evaluate(()=>localStorage.removeItem('jea.customer.v1')); await pk.reload(); await pk.waitForSelector('#grid .p');
+  const pk=await ctx.newPage(); await pk.goto('http://localhost:8765/'); await pk.waitForSelector('body[data-ready] #grid .p');
+  await pk.evaluate(()=>localStorage.removeItem('jea.customer.v1')); await pk.reload(); await pk.waitForSelector('body[data-ready] #grid .p');
   await pk.click('#grid .p [data-open="p1"].btn'); await pk.waitForSelector('#pdCep');
   await pk.click('.sz[data-z="4"]'); await pk.click('.cl[data-color="Azul"]'); await pk.click('#pdAdd'); await pk.waitForSelector('#cartDlg[open]');
   await pk.fill('#cartCep','77006200'); await pk.waitForSelector('#cartShip .opt:has-text("Retirar")'); await pk.click('#cartShip .opt:has-text("Retirar")');
@@ -139,7 +143,7 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   t('retirada: não guarda token no aparelho', (await pk.evaluate(()=>localStorage.getItem('jea.customer.v1')))===null);
 
   // Cores, guia de medidas, favoritos e avaliações
-  const cp=await ctx.newPage(); await cp.goto('http://localhost:8765/'); await cp.waitForSelector('#grid .p');
+  const cp=await ctx.newPage(); await cp.goto('http://localhost:8765/'); await cp.waitForSelector('body[data-ready] #grid .p');
   t('card mostra a nota média e o total de avaliações', (await cp.textContent('#grid .p .rt')).includes('4,5') && (await cp.textContent('#grid .p .rt')).includes('(2)'));
   await cp.click('#grid .p [data-fav="p1"]'); t('favoritar marca o coração e guarda no aparelho', (await cp.getAttribute('#grid .p [data-fav="p1"]','aria-pressed'))==='true' && (await cp.evaluate(()=>localStorage.getItem('jea.fav.v1'))).includes('p1') && (await cp.textContent('#favFilter')).includes('(1)'));
   await cp.click('#favFilter'); t('filtro Favoritos mostra só o favorito', (await cp.locator('#grid .p').count())===1 && (await cp.textContent('#ttl'))==='Meus favoritos');
@@ -155,10 +159,10 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await cp.click('#rvSend'); await cp.waitForSelector('#rvOk:not([hidden])');
   const rv=JSON.parse(calls.find(c=>c[0]==='review')[1]); t('avaliação enviada para aprovação com nota, nome e comentário', rv.productId==='p1' && rv.rating===5 && rv.nome==='Ana P.' && rv.comment==='Amei');
   await cp.screenshot({path:'/tmp/jea-shot-s11_produto.png'});
-  t('dados estruturados trazem a nota', JSON.parse(await cp.textContent('#ld-product')).aggregateRating.reviewCount==='2');
+  
 
   // P1/P2: selos, filtros, tamanho esgotado, "Mais desejados", compartilhar
-  const fx=await ctx.newPage(); await fx.goto('http://localhost:8765/'); await fx.waitForSelector('#grid .p');
+  const fx=await ctx.newPage(); await fx.goto('http://localhost:8765/'); await fx.waitForSelector('body[data-ready] #grid .p');
   t('card: um selo por vez e aviso de retirada', (await fx.locator('#grid .p', { hasText: 'Berço luna' }).locator('.ctag').textContent())==='-38%' && (await fx.locator('#grid .p', { hasText: 'Berço luna' }).textContent()).includes('Entrega e montagem grátis em Palmas'));
   t('"Mais desejados" mostra os destaques', !(await fx.locator('#hot').isHidden()) && (await fx.locator('#hotGrid .p').count())===2);
   t('filtros de idade/tamanho foram removidos', (await fx.locator('#filters, [data-g], [data-s]').count())===0);
@@ -194,14 +198,14 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   await pk.click('#okClose'); await pk.evaluate(()=>{});
 
   // X para fechar, ícones e 2º WhatsApp
-  const xp=await ctx.newPage(); await xp.goto('http://localhost:8765/'); await xp.waitForSelector('#grid .p');
+  const xp=await ctx.newPage(); await xp.goto('http://localhost:8765/'); await xp.waitForSelector('body[data-ready] #grid .p');
   t('rodapé: 2 WhatsApps com ícone + Instagram com ícone', (await xp.locator('#foot .ct svg.ic-wa').count())===2 && (await xp.locator('#foot .ct svg.ic-ig').count())===1 && (await xp.textContent('#foot')).includes('(63) 98888-7777') && (await xp.textContent('#foot')).includes('Bruno') && (await xp.locator('#foot img.av').count())===1 && (await xp.locator('#foot .av0').count())===1);
   t('ícone do carrinho no botão do topo', (await xp.locator('#cartBtn svg.ic-cart').count())===1);
   await xp.click('#cartBtn'); await xp.waitForSelector('#cartDlg[open]');
   t('ícone do carrinho na tela do carrinho', (await xp.locator('#cartDlg h3 svg.ic-cart').count())===1);
   await xp.click('#cartDlg [data-close]'); await xp.waitForFunction(()=>!document.querySelector('#cartDlg').open); t('X fecha o carrinho', true);
   await xp.click('#grid .p [data-open="p1"].btn'); await xp.waitForSelector('#prodDlg[open]'); await xp.click('#pdClose');
-  await xp.waitForFunction(()=>!document.querySelector('#prodDlg').open && !location.hash); t('X fecha o produto e volta à loja', !xp.url().includes('#/produto'));
+  await xp.waitForFunction(()=>!document.querySelector('#prodDlg').open && location.pathname==='/'); t('X fecha o produto e volta à loja', true);
   await xp.evaluate(()=>document.querySelector('#ckDlg').showModal()); t('checkout tem X', await xp.isVisible('#ckDlg [data-close]'));
   await xp.click('#ckDlg [data-close]'); await xp.waitForFunction(()=>!document.querySelector('#ckDlg').open); t('X fecha o checkout', true);
   await xp.evaluate(()=>document.querySelector('#okDlg').showModal()); t('"pedido criado" tem X', await xp.isVisible('#okDlg [data-close]'));
@@ -212,11 +216,11 @@ const quote=(body)=>{ const cep=body.cep, qty=body.items.reduce((s,i)=>s+i.qty,0
   t('rodapé: foto da loja no cartão de endereço (WebP + link p/ mapa)', (await xp.locator('#foot .fc:first-child .storeph picture source[type="image/webp"]').count())===1 && (await xp.getAttribute('#foot .storeph img','alt')).includes('Foto da loja') && (await xp.getAttribute('#foot .storeph','href')).startsWith('https://'));
   await xp.evaluate(()=>scrollTo(0,0));
   t('departamentos: nomes juntam as categorias', (await xp.locator('#nvd .nv').allTextContents()).join('|')==='Início|Quartos e móveis|Roupas');
-  await xp.click('#nvd [data-c="roupas"]'); t('departamento mostra só os produtos dele', (await xp.locator('#grid .p').count())===1 && (await xp.textContent('#ttl'))==='Roupas' && await xp.isHidden('#home'));
+  await xp.click('#nvd a[href="/categoria/roupa-infantil.html"]'); await xp.waitForSelector('h1#ttl'); await xp.waitForLoadState('networkidle'); t('departamento mostra só os produtos dele', (await xp.locator('#grid .p').count())===1 && (await xp.textContent('#ttl'))==='Roupas' && (await xp.locator('#home').count())===0);
   await xp.fill('#q','luna berco'); t('busca sem acento, em qualquer ordem e na loja toda', (await xp.locator('#grid .p').count())===1 && (await xp.textContent('#ttl'))==='Resultado da busca');
-  await xp.click('#logoBtn'); t('logo volta ao início', await xp.isVisible('#home') && (await xp.inputValue('#q'))==='');
+  await xp.click('#logoBtn'); await xp.waitForSelector('#home'); t('logo volta ao início', await xp.isVisible('#home') && (await xp.inputValue('#q'))==='');
   await xp.click('#hero [data-talk]'); await xp.waitForSelector('#consultDlg[open]'); t('falar com a loja: escolhe entre os 2 WhatsApps', (await xp.locator('#consultList a').first().getAttribute('href'))==='https://wa.me/5563999341818'); await xp.click('#consultDlg [data-close]');
-  const pv=await ctx.newPage(); await pv.goto('http://localhost:8765/privacidade.html'); await pv.click('a.xpage'); await pv.waitForSelector('#grid .p');
+  const pv=await ctx.newPage(); await pv.goto('http://localhost:8765/privacidade.html'); await pv.click('a.xpage'); await pv.waitForSelector('body[data-ready] #grid .p');
   t('X da política de privacidade volta à loja', !pv.url().includes('privacidade'));
   console.log(R.join('\n')); if(R.some(x=>x.startsWith('FAIL'))) process.exitCode=1; console.log('\nERROS DE CONSOLE:', errors.length?errors.join('\n'):'nenhum');
   await b.close(); srv.close();

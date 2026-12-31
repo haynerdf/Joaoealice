@@ -18,15 +18,16 @@ export function matches(p, query) {
   return plain(query).split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }
 
+// slug = endereço da página (/categoria/<slug>.html): não mude depois de publicado. seo = começo do título no Google.
 const DEPTS = [
-  { key: "saidas", name: "Saídas de maternidade", photo: "saida-princesa-coral", test: (n) => n.startsWith("saida") },
-  { key: "bolsas", name: "Bolsas maternidade", photo: "bolsa-safari-marrom", cats: ["bolsa maternidade", "kit bolsa"] },
-  { key: "moveis", name: "Quartos e móveis", photo: "berco-ollie-branco", cats: ["moveis"] },
-  { key: "ninhos", name: "Ninhos", photo: "ninho-rosa-bebe", cats: ["ninhos"] },
-  { key: "poltronas", name: "Poltronas", photo: "poltrona-rosa", cats: ["poltronas"] },
-  { key: "bicicletas", name: "Bicicletas", photo: "bicicleta-buba-4-rodas-azul", cats: ["bicicletas"] },
-  { key: "alimentacao", name: "Alimentação", photo: "buba-garrafinha-animal-fun-girafa", cats: ["alimentacao"] },
-  { key: "roupas", name: "Roupas", photo: "xmxg45oi1", cats: ["vestido", "conjunto"], test: (n) => /^(body|macacao)/.test(n) },
+  { key: "saidas", slug: "saida-de-maternidade", seo: "Saída de maternidade", name: "Saídas de maternidade", photo: "saida-princesa-coral", test: (n) => n.startsWith("saida") },
+  { key: "bolsas", slug: "bolsa-maternidade", seo: "Bolsa maternidade", name: "Bolsas maternidade", photo: "bolsa-safari-marrom", cats: ["bolsa maternidade", "kit bolsa"] },
+  { key: "moveis", slug: "quartos-e-moveis", seo: "Quarto de bebê: berço, cômoda e roupeiro", name: "Quartos e móveis", photo: "berco-ollie-branco", cats: ["moveis"] },
+  { key: "ninhos", slug: "ninho-para-bebe", seo: "Ninho para bebê", name: "Ninhos", photo: "ninho-rosa-bebe", cats: ["ninhos"] },
+  { key: "poltronas", slug: "poltronas", seo: "Poltrona com puff", name: "Poltronas", photo: "poltrona-rosa", cats: ["poltronas"] },
+  { key: "bicicletas", slug: "bicicleta-de-equilibrio", seo: "Bicicleta de equilíbrio infantil", name: "Bicicletas", photo: "bicicleta-buba-4-rodas-azul", cats: ["bicicletas"] },
+  { key: "alimentacao", slug: "alimentacao", seo: "Mamadeiras, copos e pratinhos Buba", name: "Alimentação", photo: "buba-garrafinha-animal-fun-girafa", cats: ["alimentacao"] },
+  { key: "roupas", slug: "roupa-infantil", seo: "Roupa infantil", name: "Roupas", photo: "xmxg45oi1", cats: ["vestido", "conjunto"], test: (n) => /^(body|macacao)/.test(n) },
 ];
 
 /** Departamento de um produto: pelo nome (saída, macacão) ou pela categoria principal. */
@@ -35,7 +36,7 @@ export function deptOf(p, cats) {
   const name = plain(p.name), cn = plain(top?.name);
   const d = DEPTS.find((x) => x.test?.(name)) || DEPTS.find((x) => x.cats?.includes(cn));
   if (d) return d;
-  return top ? { key: `c-${top.id}`, name: niceName(top.name) } : { key: "outros", name: "Outros" };
+  return top ? { key: `c-${top.id}`, slug: plain(top.name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || top.id, name: niceName(top.name) } : { key: "outros", slug: "outros", name: "Outros" };
 }
 
 /** Departamentos com produto, na ordem da loja: [{ key, name, photo, items }]. */

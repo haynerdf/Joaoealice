@@ -1,0 +1,12 @@
+<div id="home">
+  <div id="hero"><div class="ht"><h1 id="hTitle">{{hTitle}}</h1><p id="hText">{{hText}}</p><div class="acts"><button type="button" class="btn" data-to="todos">Ver produtos</button><a class="btn lt" href="/whatsapp/" data-talk>Falar com a loja</a></div></div><picture><source type="image/webp" srcset="/assets/banner-800.webp 800w, /assets/banner-1600.webp 1600w" sizes="(min-width:900px) 55vw, 100vw"><img src="/assets/banner-1200.jpg" width="1600" height="900" alt="Menina com coroa e saia de tule ao lado da marca João e Alice Kids" fetchpriority="high" decoding="async"></picture></div>
+
+  <section class="cats"><div class="wide"><div id="cats"{{a:cats}}>{{cats}}</div></div></section>
+
+  <section id="hot"{{a:hot}} aria-labelledby="hotTitle"><div class="wide"><div class="sh"><h2 id="hotTitle">Mais desejados</h2></div><div class="rail" id="hotGrid" tabindex="0" aria-label="Mais desejados"{{a:hotGrid}}>{{hotGrid}}</div></div></section>
+
+  <section id="rooms"{{a:rooms}} aria-labelledby="roomTitle"><div class="wide"><div class="sh"><h2 id="roomTitle">Monte o quarto do bebê peça por peça</h2></div>
+    <div class="rg"><div id="roomPhoto"{{a:roomPhoto}}>{{roomPhoto}}</div><div><div class="chips" id="roomModels" role="group" aria-label="Modelo"{{a:roomModels}}>{{roomModels}}</div><div class="chips" id="roomColors" role="group" aria-label="Cor"{{a:roomColors}}>{{roomColors}}</div><ul id="roomPieces"{{a:roomPieces}}>{{roomPieces}}</ul><p id="roomGo"{{a:roomGo}}>{{roomGo}}</p><p class="note"><b>Entrega e montagem grátis em Palmas</b> nas compras de móveis na João e Alice Kids. Objetos de decoração não inclusos.</p></div></div></div></section>
+
+  <section id="saidas"{{a:saidas}} aria-labelledby="saiTitle"><div class="wide"><div class="sh"><h2 id="saiTitle">Saída de maternidade</h2><div class="chips" id="saiGen" role="group" aria-label="Mostrar"{{a:saiGen}}>{{saiGen}}</div></div><div class="rail" id="saiGrid" tabindex="0" aria-label="Saídas de maternidade"{{a:saiGrid}}>{{saiGrid}}</div></div></section>
+</div>

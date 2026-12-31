@@ -69,3 +69,6 @@ export const storage = {
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ } },
   remove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } },
 };
+
+/** Impressão digital curta de um texto (para saber se um trecho da página mudou). */
+export const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };

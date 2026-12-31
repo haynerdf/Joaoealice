@@ -1,10 +1,14 @@
 {
   "redirects": [
-    { "source": "/WhatsApp", "destination": "/whatsapp/", "permanent": true },
-    { "source": "/WhatsApp/", "destination": "/whatsapp/", "permanent": true },
-    { "source": "/Whatsapp", "destination": "/whatsapp/", "permanent": true },
-    { "source": "/Whatsapp/", "destination": "/whatsapp/", "permanent": true },
-    { "source": "/WHATSAPP", "destination": "/whatsapp/", "permanent": true },
-    { "source": "/WHATSAPP/", "destination": "/whatsapp/", "permanent": true }
+    {"source": "/WhatsApp", "destination": "/whatsapp/", "statusCode": 301},
+    {"source": "/WhatsApp/", "destination": "/whatsapp/", "statusCode": 301},
+    {"source": "/Whatsapp", "destination": "/whatsapp/", "statusCode": 301},
+    {"source": "/Whatsapp/", "destination": "/whatsapp/", "statusCode": 301},
+    {"source": "/WHATSAPP", "destination": "/whatsapp/", "statusCode": 301},
+    {"source": "/WHATSAPP/", "destination": "/whatsapp/", "statusCode": 301},
+    {"source": "/index.html", "destination": "/", "statusCode": 301}
+  ],
+  "headers": [
+    { "source": "/assets/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ]
 }
