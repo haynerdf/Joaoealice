@@ -1,3 +1,7 @@
+/* Fonte Poppins (licença OFL) servida pelo próprio site: abre mais rápido e não depende do Google Fonts. */
+@font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/poppins-400.woff2) format("woff2")}
+@font-face{font-family:Poppins;font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fonts/poppins-500.woff2) format("woff2")}
+@font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/poppins-600.woff2) format("woff2")}
 :root{--pink:#f65fb0;--pink-d:#c2257f;--blue:#27b4ee;--blue-d:#0872a3;--bg:#ffffff;--card:#fff;--text:#262536;--muted:#686880;--line:#efedf5;--pink-s:#fff1f8;--blue-s:#ecf8fe;box-sizing:border-box;color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -93,8 +97,8 @@ dialog h3{margin:0 0 12px;font-size:22px}
 .row{display:flex;gap:10px;margin-top:10px}.row>*{flex:1}
 
 /* ===== Componentes do checkout e do frete ===== */
-button.ph{border:0;padding:0;width:100%;cursor:pointer}
-.linkbtn{background:none;border:0;padding:0;text-align:left;color:inherit;font-family:inherit;cursor:pointer}
+a.ph{width:100%;color:inherit;text-decoration:none}
+.linkbtn{text-decoration:none;background:none;border:0;padding:0;text-align:left;color:inherit;font-family:inherit;cursor:pointer}
 .linkbtn:hover{color:var(--pink-d)}
 .muted{color:var(--muted);margin:6px 0;font-size:14px}.small{font-size:12px}
 .hint{color:var(--muted);font-size:13px;margin:0 0 12px}
@@ -114,9 +118,9 @@ dialog#cartDlg,dialog#ckDlg{width:min(96vw,560px)}
 .pdinfo{padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .pdinfo>*{min-width:0;max-width:100%}
 .shipbox,.cepform,.shipres{min-width:0;max-width:100%}
-.pdinfo h3{margin:0;font-size:22px}
+.pdinfo h1,.pdinfo h3{margin:0;font-size:22px}
 .shipbox{border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0;background:var(--bg)}
-.shipbox h4{margin:0 0 8px;font-size:16px}
+.shipbox h2,.shipbox h4{margin:0 0 8px;font-size:16px}
 .cepform{display:flex;gap:8px}
 .cepform input{flex:1;min-width:0;height:44px;border:2px solid var(--line);border-radius:99px;padding:0 16px;font-size:16px;background:#fff;color:var(--text)}
 .cepform .btn{height:44px}
@@ -154,10 +158,6 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 h3.nm{margin:0}
 .nm.linkbtn,h3.nm .linkbtn{font:inherit;font-weight:600;font-size:15px;line-height:1.25;text-align:left}
 .pr .consult{font-size:16px;font-weight:600;color:var(--muted)}
-@keyframes shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
-.sk .ph,.sk i{background:linear-gradient(90deg,var(--pink-s) 0,#fff 50%,var(--pink-s) 100%) 0 0/400px 100%;animation:shimmer 1.2s linear infinite}
-.sk i{display:block;height:14px;border-radius:8px}.sk i+i{width:60%}
-@media (prefers-reduced-motion:reduce){.sk .ph,.sk i{animation:none}}
 /* ===== Página de texto (privacidade) ===== */
 .doc{max-width:760px;padding-top:24px;padding-bottom:48px;line-height:1.6}
 .doc h1{font-size:clamp(26px,5vw,34px);font-weight:600;color:var(--pink-d);margin:0 0 4px}
@@ -243,7 +243,7 @@ dialog#consultDlg{width:min(94vw,420px)}
 .fav.on svg{fill:currentColor}
 .fav.inline{position:static;flex:none;box-shadow:0 0 0 1px var(--line);background:#fff}
 .pdhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-right:44px}
-.pdhead h3{margin:0}
+.pdhead h1,.pdhead h3{margin:0}
 .favfilter{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border:2px solid var(--pink);background:#fff;color:var(--pink-d);border-radius:99px;padding:6px 14px;font-weight:600;font-size:14px;cursor:pointer}
 .favfilter svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 .favfilter.on{background:var(--pink-d);color:#fff;border-color:var(--pink-d)}
@@ -267,7 +267,7 @@ dialog#consultDlg{width:min(94vw,420px)}
 .gtable tr.hl td,.gtable tr.hl th{background:#fff3b0}
 dialog#guideDlg{width:min(96vw,560px)}
 .reviews{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
-.reviews h4{margin:0 0 8px}
+.reviews h2,.reviews h4{margin:0 0 8px}
 .rv{border-bottom:1px solid var(--line);padding:8px 0}
 .rv p{margin:4px 0 0;color:var(--text)}
 .rvform{display:grid;gap:10px;margin-top:10px}
@@ -336,7 +336,7 @@ footer a.fl.fl2{background:#fff;color:var(--pink-d);border:1px solid var(--pink-
 .inst{display:block;color:var(--muted);font-size:13px}
 .cash{font-size:13px;color:#0f6b38}.cash b{font-size:16px;font-weight:600}
 .cashrow{color:#0f6b38;font-weight:600}
-.pieces{display:grid;gap:10px}.pieces h4{margin:4px 0 0;font-size:17px}
+.pieces{display:grid;gap:10px}.pieces h2,.pieces h4{margin:4px 0 0;font-size:17px}
 .pc{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:8px 12px 8px 8px}
 label.pc{cursor:pointer}.pc:has(input:checked){border-color:var(--pink-d);background:var(--pink-s)}
 .pc img{width:84px;height:84px;object-fit:contain;border-radius:8px;background:#fff;display:block}

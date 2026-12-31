@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<!-- Página gerada por scripts/gen-pages.mjs: para mudar, edite templates/ ou js/views.js, nunca este arquivo. -->
 <!-- Google tag (Google Analytics + Google Ads) -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KC83C5HC"></script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=AW-307686290"></script>
@@ -24,85 +25,689 @@
 <title>João e Alice Kids | Enxoval de bebê, roupa infantil e móveis em Palmas-TO</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Loja de enxoval de bebê, roupa infantil e móveis em Palmas, Tocantins. Vestidos, conjuntos, saída de maternidade e mais. Peça pelo site e combine no WhatsApp.">
-<meta name="theme-color" content="#c2257f">
 <link rel="canonical" href="https://www.joaoealicekids.com.br/">
-<link rel="icon" href="favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="João e Alice Kids">
-<meta property="og:title" content="João e Alice Kids | Enxoval de bebê, roupa infantil e móveis">
-<meta property="og:description" content="A maior e melhor loja de enxoval de bebê, roupa infantil e móveis do Tocantins. Palmas-TO.">
+<meta property="og:title" content="João e Alice Kids | Enxoval de bebê, roupa infantil e móveis em Palmas-TO">
+<meta property="og:description" content="Loja de enxoval de bebê, roupa infantil e móveis em Palmas, Tocantins. Vestidos, conjuntos, saída de maternidade e mais. Peça pelo site e combine no WhatsApp.">
 <meta property="og:url" content="https://www.joaoealicekids.com.br/">
 <meta property="og:image" content="https://www.joaoealicekids.com.br/assets/og-image.jpg">
 <meta name="twitter:card" content="summary_large_image">
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="theme-color" content="#c2257f">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/assets/fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://wyfkfqeyrddxuzdftqsu.supabase.co" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/loja.css">
-<link rel="modulepreload" href="js/app.js">
-
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"ClothingStore","name":"João e Alice Kids",
- "url":"https://www.joaoealicekids.com.br/","image":"https://www.joaoealicekids.com.br/assets/og-image.jpg",
- "telephone":"+55 63 99934-1818","priceRange":"R$",
- "address":{"@type":"PostalAddress","streetAddress":"104 Norte, Rua NE 1, LT 11","addressLocality":"Palmas","addressRegion":"TO","addressCountry":"BR"},
- "openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"08:00","closes":"18:30"},{"@type":"OpeningHoursSpecification","dayOfWeek":"Saturday","opens":"08:00","closes":"16:00"}],
- "sameAs":["https://instagram.com/joaoealicekids"]}
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/loja.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ClothingStore","@id":"https://www.joaoealicekids.com.br/#loja","name":"João e Alice Kids","url":"https://www.joaoealicekids.com.br/","logo":"https://www.joaoealicekids.com.br/assets/icon-512.png","image":["https://www.joaoealicekids.com.br/assets/loja.jpg","https://www.joaoealicekids.com.br/assets/og-image.jpg"],"telephone":"+55 63 99934-1818","address":{"@type":"PostalAddress","streetAddress":"104 Norte, Rua NE 1, LT 11","addressLocality":"Palmas","addressRegion":"TO","addressCountry":"BR"},"hasMap":"https://maps.google.com/?cid=4359485834739031308","openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"08:00","closes":"18:30"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Saturday"],"opens":"08:00","closes":"16:00"}],"sameAs":["https://instagram.com/joaoealicekids","https://www.youtube.com/@Jo%C3%A3oeAliceKids"]}</script>
+<script>
+  // Links antigos (/#/produto/ID) continuam valendo: vão para a página do produto.
+  var antigo = location.hash.match(/^#\/produto\/([\w-]+)$/);
+  if (antigo) location.replace('/p/' + antigo[1] + '.html');
 </script>
 </head>
-<body>
-<a class="skip" href="#ttl">Ir para os produtos</a>
-<div id="notice" hidden></div>
+<body data-view="home" data-key="">
+<button type="button" class="skip" data-to="todos">Ir para o conteúdo</button>
+<div id="notice">Frete grátis em compras acima de R$ 200,00</div>
 
 <header>
   <div class="top wide">
-    <a class="lg" id="logoBtn" href="./" aria-label="Início"><picture><source type="image/webp" srcset="assets/logo-116.webp"><img alt="João e Alice Kids" src="assets/logo.png" width="72" height="58"></picture></a>
+    <a class="lg" id="logoBtn" href="/" aria-label="Início"><picture><source type="image/webp" srcset="/assets/logo-116.webp"><img alt="João e Alice Kids" src="/assets/logo.png" width="72" height="58"></picture></a>
     <input class="search" id="q" list="qlist" type="search" placeholder="Procurar" aria-label="Procurar produtos">
-    <button class="hbtn" id="meBtn" aria-label="Meus dados" hidden><span id="meBtnIc"></span><span class="tx">Meus dados</span></button>
-    <button class="hbtn" id="cartBtn" aria-label="Abrir pedido"><span id="cartBtnIc"></span><span id="tot">R$ 0,00</span><span class="tx">Pedido</span><b id="cnt">0</b></button>
-    <nav id="nvd" aria-label="Departamentos"></nav>
+    <button class="hbtn" id="meBtn" aria-label="Meus dados" hidden><span id="meBtnIc"><svg class="ic ic-user " viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.400 0-8 2.300-8 5.200V22h16v-2.800c0-2.900-3.600-5.200-8-5.200z"/></svg></span><span class="tx">Meus dados</span></button>
+    <button class="hbtn" id="cartBtn" aria-label="Abrir pedido"><span id="cartBtnIc"><svg class="ic ic-cart " viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.6 7.6-1.35 2.45A2 2 0 0 0 7 17h12v-2H7.42a.25.25 0 0 1-.22-.37L8.1 13h7.45a2 2 0 0 0 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1z"/></svg></span><span id="tot">R$ 0,00</span><span class="tx">Pedido</span><b id="cnt">0</b></button>
+    <nav id="nvd" aria-label="Departamentos" data-h="ync6hq"><a class="nv" href="/" aria-current="page">Início</a><a class="nv" href="/categoria/saida-de-maternidade.html">Saídas de maternidade</a><a class="nv" href="/categoria/bolsa-maternidade.html">Bolsas maternidade</a><a class="nv" href="/categoria/quartos-e-moveis.html">Quartos e móveis</a><a class="nv" href="/categoria/ninho-para-bebe.html">Ninhos</a><a class="nv" href="/categoria/poltronas.html">Poltronas</a><a class="nv" href="/categoria/bicicleta-de-equilibrio.html">Bicicletas</a><a class="nv" href="/categoria/alimentacao.html">Alimentação</a><a class="nv" href="/categoria/roupa-infantil.html">Roupas</a></nav>
   </div>
 </header>
 <datalist id="qlist"></datalist>
 
 <main>
 <div id="home">
-  <!-- Texto inicial já no HTML (bom para buscadores e para abrir sem "pulo"); o app troca pelos textos do banco. -->
-  <div id="hero"><div class="ht"><h1 id="hTitle">A maior e melhor loja de enxoval de bebê, roupa infantil e móveis do Tocantins</h1><p id="hText">Peça pelo site e combine a entrega ou a retirada pelo WhatsApp.</p><div class="acts"><a class="btn" href="#todos" id="seeAll">Ver produtos</a><button type="button" class="btn lt" data-talk>Falar com a loja</button></div></div><picture><source type="image/webp" srcset="assets/banner-800.webp 800w, assets/banner-1600.webp 1600w" sizes="(min-width:900px) 55vw, 100vw"><img src="assets/banner-1200.jpg" width="1600" height="900" alt="Menina com coroa e saia de tule ao lado da marca João e Alice Kids" fetchpriority="high" decoding="async"></picture></div>
+  <div id="hero"><div class="ht"><h1 id="hTitle">A maior e melhor loja de enxoval de bebê, roupa infantil e móveis do Tocantins</h1><p id="hText">Peça pelo site e combine a entrega ou a retirada pelo WhatsApp.</p><div class="acts"><button type="button" class="btn" data-to="todos">Ver produtos</button><a class="btn lt" href="/whatsapp/" data-talk>Falar com a loja</a></div></div><picture><source type="image/webp" srcset="/assets/banner-800.webp 800w, /assets/banner-1600.webp 1600w" sizes="(min-width:900px) 55vw, 100vw"><img src="/assets/banner-1200.jpg" width="1600" height="900" alt="Menina com coroa e saia de tule ao lado da marca João e Alice Kids" fetchpriority="high" decoding="async"></picture></div>
 
-  <section class="cats"><div class="wide"><div id="cats"></div></div></section>
+  <section class="cats"><div class="wide"><div id="cats" data-h="17efzbh"><a href="/categoria/saida-de-maternidade.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/saida-princesa-coral-480.webp 480w, /imagens/saida-princesa-coral-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Saída maternidade princesa coral" src="/imagens/saida-princesa-coral.jpg"></picture></span>Saídas de maternidade<small>19 opções</small></a><a href="/categoria/bolsa-maternidade.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/bolsa-safari-marrom-480.webp 480w, /imagens/bolsa-safari-marrom-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Kit bolsa maternidade safári marrom, cor bege com marrom" src="/imagens/bolsa-safari-marrom.jpg"></picture></span>Bolsas maternidade<small>15 opções</small></a><a href="/categoria/quartos-e-moveis.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/berco-ollie-branco-480.webp 480w, /imagens/berco-ollie-branco-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Berço Ollie branco" src="/imagens/berco-ollie-branco.jpg"></picture></span>Quartos e móveis<small>8 opções</small></a><a href="/categoria/ninho-para-bebe.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/ninho-rosa-bebe-480.webp 480w, /imagens/ninho-rosa-bebe-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Ninho para bebê rosa bebê" src="/imagens/ninho-rosa-bebe.jpg"></picture></span>Ninhos<small>1 opção</small></a><a href="/categoria/poltronas.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/poltrona-rosa-480.webp 480w, /imagens/poltrona-rosa-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Poltrona Valentina com puff rosa" src="/imagens/poltrona-rosa.jpg"></picture></span>Poltronas<small>2 opções</small></a><a href="/categoria/bicicleta-de-equilibrio.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/bicicleta-buba-4-rodas-azul-480.webp 480w, /imagens/bicicleta-buba-4-rodas-azul-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Bicicleta de equilíbrio Buba 4 rodas azul, cor azul com preto" src="/imagens/bicicleta-buba-4-rodas-azul.jpg"></picture></span>Bicicletas<small>1 opção</small></a><a href="/categoria/alimentacao.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/buba-garrafinha-animal-fun-girafa-480.webp 480w, /imagens/buba-garrafinha-animal-fun-girafa-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Garrafinha Buba Animal Fun Girafa" src="/imagens/buba-garrafinha-animal-fun-girafa.jpg"></picture></span>Alimentação<small>47 opções</small></a><a href="/categoria/roupa-infantil.html"><span class="cph"><picture><source type="image/webp" srcset="/imagens/xmxg45oi1-480.webp 480w, /imagens/xmxg45oi1-900.webp 900w" sizes="(min-width:900px) 160px, 92px"><img loading="lazy" decoding="async" width="160" height="160" alt="Vestido blogueira" src="/imagens/xmxg45oi1.jpg"></picture></span>Roupas<small>5 opções</small></a></div></div></section>
 
-  <section id="hot" hidden aria-labelledby="hotTitle"><div class="wide"><div class="sh"><h2 id="hotTitle">Mais desejados</h2></div><div class="rail" id="hotGrid" tabindex="0" aria-label="Mais desejados"></div></div></section>
+  <section id="hot" aria-labelledby="hotTitle"><div class="wide"><div class="sh"><h2 id="hotTitle">Mais desejados</h2></div><div class="rail" id="hotGrid" tabindex="0" aria-label="Mais desejados" data-h="1uizfs9"><article class="p">
+        <button type="button" class="fav " data-fav="comoda-elfe-classic-areia" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/comoda-elfe-classic-areia.html" data-open="comoda-elfe-classic-areia" aria-label="Ver Cômoda sapateira Elfe">
+          <picture><source type="image/webp" srcset="/imagens/comoda-elfe-classic-areia-480.webp 480w, /imagens/comoda-elfe-classic-areia-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Cômoda sapateira Elfe areia" src="/imagens/comoda-elfe-classic-areia.jpg"></picture>
 
-  <section id="rooms" hidden aria-labelledby="roomTitle"><div class="wide"><div class="sh"><h2 id="roomTitle">Monte o quarto do bebê peça por peça</h2></div>
-    <div class="rg"><div id="roomPhoto"></div><div><div class="chips" id="roomModels" role="group" aria-label="Modelo"></div><div class="chips" id="roomColors" role="group" aria-label="Cor"></div><ul id="roomPieces"></ul><button type="button" class="btn" id="roomGo">Escolher peças</button><p class="note"><b>Entrega e montagem grátis em Palmas</b> nas compras de móveis na João e Alice Kids. Objetos de decoração não inclusos.</p></div></div></div></section>
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/comoda-elfe-classic-areia.html" data-open="comoda-elfe-classic-areia">Cômoda sapateira Elfe</a></h3>
+          <small class="ncolors">3 cores</small>
 
-  <section id="saidas" hidden aria-labelledby="saiTitle"><div class="wide"><div class="sh"><h2 id="saiTitle">Saída de maternidade</h2><div class="chips" id="saiGen" role="group" aria-label="Mostrar"></div></div><div class="rail" id="saiGrid" tabindex="0" aria-label="Saídas de maternidade"></div></div></section>
+          <div class="prices"><div class="pr"><b>R$ 1.449,99</b></div><small class="inst">em até 8x de R$ 181,25 sem juros</small><div class="cash"><b>R$ 1.329,99</b> à vista no Pix ou dinheiro</div></div>
+          <small class="pick">Entrega e montagem grátis em Palmas</small>
+          <a class="btn" href="/p/comoda-elfe-classic-areia.html" data-open="comoda-elfe-classic-areia" aria-label="Comprar Cômoda sapateira Elfe">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="bolsa-borboleta-rosa" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/bolsa-borboleta-rosa.html" data-open="bolsa-borboleta-rosa" aria-label="Ver Kit bolsa maternidade borboleta">
+          <picture><source type="image/webp" srcset="/imagens/bolsa-borboleta-rosa-480.webp 480w, /imagens/bolsa-borboleta-rosa-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Kit bolsa maternidade borboleta rosa, cor bege com rosa" src="/imagens/bolsa-borboleta-rosa.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/bolsa-borboleta-rosa.html" data-open="bolsa-borboleta-rosa">Kit bolsa maternidade borboleta</a></h3>
+          <small class="ncolors">3 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 219,99</b></div></div>
+
+          <a class="btn" href="/p/bolsa-borboleta-rosa.html" data-open="bolsa-borboleta-rosa" aria-label="Comprar Kit bolsa maternidade borboleta">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="xmxg48mjz" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/xmxg48mjz.html" data-open="xmxg48mjz" aria-label="Ver Conjunto blogueira">
+          <picture><source type="image/webp" srcset="/imagens/xmxg48mjz-480.webp 480w, /imagens/xmxg48mjz-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Conjunto blogueira" src="/imagens/xmxg48mjz.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/xmxg48mjz.html" data-open="xmxg48mjz">Conjunto blogueira</a></h3>
+
+          <div class="rf">Ref: 3</div>
+
+          <div class="prices"><div class="pr"><b>R$ 89,99</b></div></div>
+
+          <a class="btn" href="/p/xmxg48mjz.html" data-open="xmxg48mjz" aria-label="Comprar Conjunto blogueira">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="xmxg84qzb" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/xmxg84qzb.html" data-open="xmxg84qzb" aria-label="Ver Macacão bebê">
+          <picture><source type="image/webp" srcset="/imagens/xmxg84qzb-480.webp 480w, /imagens/xmxg84qzb-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Macacão bebê" src="/imagens/xmxg84qzb.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/xmxg84qzb.html" data-open="xmxg84qzb">Macacão bebê</a></h3>
+
+          <div class="rf">Ref: 6</div>
+
+          <div class="prices"><div class="pr"><b>R$ 89,99</b></div></div>
+
+          <a class="btn" href="/p/xmxg84qzb.html" data-open="xmxg84qzb" aria-label="Comprar Macacão bebê">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="poltrona-pessego" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/poltrona-pessego.html" data-open="poltrona-pessego" aria-label="Ver Poltrona Ana Laura com puff pêssego">
+          <picture><source type="image/webp" srcset="/imagens/poltrona-pessego-480.webp 480w, /imagens/poltrona-pessego-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Poltrona Ana Laura com puff pêssego" src="/imagens/poltrona-pessego.jpg"></picture>
+          <span class="ctag off">-31%</span>
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/poltrona-pessego.html" data-open="poltrona-pessego">Poltrona Ana Laura com puff pêssego</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 1.099,99</b><s>R$ 1.599,99</s></div></div>
+          <small class="pick">Entrega a combinar</small>
+          <a class="btn" href="/p/poltrona-pessego.html" data-open="poltrona-pessego" aria-label="Comprar Poltrona Ana Laura com puff pêssego">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="xmxg45oi1" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/xmxg45oi1.html" data-open="xmxg45oi1" aria-label="Ver Vestido blogueira">
+          <picture><source type="image/webp" srcset="/imagens/xmxg45oi1-480.webp 480w, /imagens/xmxg45oi1-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Vestido blogueira" src="/imagens/xmxg45oi1.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/xmxg45oi1.html" data-open="xmxg45oi1">Vestido blogueira</a></h3>
+
+          <div class="rf">Ref: 1</div>
+
+          <div class="prices"><div class="pr"><b>R$ 99,99</b></div></div>
+
+          <a class="btn" href="/p/xmxg45oi1.html" data-open="xmxg45oi1" aria-label="Comprar Vestido blogueira">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="berco-ollie-branco" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/berco-ollie-branco.html" data-open="berco-ollie-branco" aria-label="Ver Berço Ollie">
+          <picture><source type="image/webp" srcset="/imagens/berco-ollie-branco-480.webp 480w, /imagens/berco-ollie-branco-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Berço Ollie branco" src="/imagens/berco-ollie-branco.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/berco-ollie-branco.html" data-open="berco-ollie-branco">Berço Ollie</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 1.899,99</b></div><small class="inst">em até 8x de R$ 237,50 sem juros</small><div class="cash"><b>R$ 1.749,99</b> à vista no Pix ou dinheiro</div></div>
+          <small class="pick">Entrega e montagem grátis em Palmas</small>
+          <a class="btn" href="/p/berco-ollie-branco.html" data-open="berco-ollie-branco" aria-label="Comprar Berço Ollie">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="bolsa-cavalinho-marrom" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/bolsa-cavalinho-marrom.html" data-open="bolsa-cavalinho-marrom" aria-label="Ver Kit bolsa maternidade cavalinho marrom">
+          <picture><source type="image/webp" srcset="/imagens/bolsa-cavalinho-marrom-480.webp 480w, /imagens/bolsa-cavalinho-marrom-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Kit bolsa maternidade cavalinho marrom, cor bege com marrom" src="/imagens/bolsa-cavalinho-marrom.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/bolsa-cavalinho-marrom.html" data-open="bolsa-cavalinho-marrom">Kit bolsa maternidade cavalinho marrom</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 379,99</b></div></div>
+
+          <a class="btn" href="/p/bolsa-cavalinho-marrom.html" data-open="bolsa-cavalinho-marrom" aria-label="Comprar Kit bolsa maternidade cavalinho marrom">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="bicicleta-buba-4-rodas-azul" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/bicicleta-buba-4-rodas-azul.html" data-open="bicicleta-buba-4-rodas-azul" aria-label="Ver Bicicleta de equilíbrio Buba 4 rodas">
+          <picture><source type="image/webp" srcset="/imagens/bicicleta-buba-4-rodas-azul-480.webp 480w, /imagens/bicicleta-buba-4-rodas-azul-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Bicicleta de equilíbrio Buba 4 rodas azul, cor azul com preto" src="/imagens/bicicleta-buba-4-rodas-azul.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/bicicleta-buba-4-rodas-azul.html" data-open="bicicleta-buba-4-rodas-azul">Bicicleta de equilíbrio Buba 4 rodas</a></h3>
+          <small class="ncolors">4 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 309,99</b></div></div>
+
+          <a class="btn" href="/p/bicicleta-buba-4-rodas-azul.html" data-open="bicicleta-buba-4-rodas-azul" aria-label="Comprar Bicicleta de equilíbrio Buba 4 rodas">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="ninho-rosa-bebe" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/ninho-rosa-bebe.html" data-open="ninho-rosa-bebe" aria-label="Ver Ninho para bebê">
+          <picture><source type="image/webp" srcset="/imagens/ninho-rosa-bebe-480.webp 480w, /imagens/ninho-rosa-bebe-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Ninho para bebê rosa bebê" src="/imagens/ninho-rosa-bebe.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/ninho-rosa-bebe.html" data-open="ninho-rosa-bebe">Ninho para bebê</a></h3>
+          <small class="ncolors">9 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 219,99</b></div></div>
+
+          <a class="btn" href="/p/ninho-rosa-bebe.html" data-open="ninho-rosa-bebe" aria-label="Comprar Ninho para bebê">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="roupeiro-elfe-classic-areia" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/roupeiro-elfe-classic-areia.html" data-open="roupeiro-elfe-classic-areia" aria-label="Ver Roupeiro Elfe">
+          <picture><source type="image/webp" srcset="/imagens/roupeiro-elfe-classic-areia-480.webp 480w, /imagens/roupeiro-elfe-classic-areia-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Roupeiro Elfe areia" src="/imagens/roupeiro-elfe-classic-areia.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/roupeiro-elfe-classic-areia.html" data-open="roupeiro-elfe-classic-areia">Roupeiro Elfe</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 2.569,99</b></div><small class="inst">em até 8x de R$ 321,25 sem juros</small><div class="cash"><b>R$ 2.389,00</b> à vista no Pix ou dinheiro</div></div>
+          <small class="pick">Entrega e montagem grátis em Palmas</small>
+          <a class="btn" href="/p/roupeiro-elfe-classic-areia.html" data-open="roupeiro-elfe-classic-areia" aria-label="Comprar Roupeiro Elfe">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="xmxg7whsh" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/xmxg7whsh.html" data-open="xmxg7whsh" aria-label="Ver Conjunto mauricinho">
+          <picture><source type="image/webp" srcset="/imagens/xmxg7whsh-480.webp 480w, /imagens/xmxg7whsh-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Conjunto mauricinho" src="/imagens/xmxg7whsh.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/xmxg7whsh.html" data-open="xmxg7whsh">Conjunto mauricinho</a></h3>
+
+          <div class="rf">Ref: 5</div>
+
+          <div class="prices"><div class="pr"><b>R$ 99,99</b></div></div>
+
+          <a class="btn" href="/p/xmxg7whsh.html" data-open="xmxg7whsh" aria-label="Comprar Conjunto mauricinho">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="xmxg48qgf" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/xmxg48qgf.html" data-open="xmxg48qgf" aria-label="Ver Saída maternidade">
+          <picture><source type="image/webp" srcset="/imagens/xmxg48qgf-480.webp 480w, /imagens/xmxg48qgf-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade" src="/imagens/xmxg48qgf.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/xmxg48qgf.html" data-open="xmxg48qgf">Saída maternidade</a></h3>
+
+          <div class="rf">Ref: 4</div>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/xmxg48qgf.html" data-open="xmxg48qgf" aria-label="Comprar Saída maternidade">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="poltrona-rosa" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/poltrona-rosa.html" data-open="poltrona-rosa" aria-label="Ver Poltrona Valentina com puff">
+          <picture><source type="image/webp" srcset="/imagens/poltrona-rosa-480.webp 480w, /imagens/poltrona-rosa-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Poltrona Valentina com puff rosa" src="/imagens/poltrona-rosa.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/poltrona-rosa.html" data-open="poltrona-rosa">Poltrona Valentina com puff</a></h3>
+          <small class="ncolors">4 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 1.599,99</b></div></div>
+          <small class="pick">Entrega a combinar</small>
+          <a class="btn" href="/p/poltrona-rosa.html" data-open="poltrona-rosa" aria-label="Comprar Poltrona Valentina com puff">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="xmxg47bk0" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/xmxg47bk0.html" data-open="xmxg47bk0" aria-label="Ver Vestido Natal">
+          <picture><source type="image/webp" srcset="/imagens/xmxg47bk0-480.webp 480w, /imagens/xmxg47bk0-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Vestido Natal" src="/imagens/xmxg47bk0.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/xmxg47bk0.html" data-open="xmxg47bk0">Vestido Natal</a></h3>
+
+          <div class="rf">Ref: 2</div>
+
+          <div class="prices"><div class="pr"><b>R$ 89,99</b></div></div>
+
+          <a class="btn" href="/p/xmxg47bk0.html" data-open="xmxg47bk0" aria-label="Comprar Vestido Natal">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="bolsa-leao-verde" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/bolsa-leao-verde.html" data-open="bolsa-leao-verde" aria-label="Ver Kit bolsa maternidade leãozinho">
+          <picture><source type="image/webp" srcset="/imagens/bolsa-leao-verde-480.webp 480w, /imagens/bolsa-leao-verde-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Kit bolsa maternidade leãozinho verde oliva, cor bege com verde oliva" src="/imagens/bolsa-leao-verde.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/bolsa-leao-verde.html" data-open="bolsa-leao-verde">Kit bolsa maternidade leãozinho</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 219,99</b></div></div>
+
+          <a class="btn" href="/p/bolsa-leao-verde.html" data-open="bolsa-leao-verde" aria-label="Comprar Kit bolsa maternidade leãozinho">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="comoda-ollie-branco" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/comoda-ollie-branco.html" data-open="comoda-ollie-branco" aria-label="Ver Cômoda sapateira Ollie">
+          <picture><source type="image/webp" srcset="/imagens/comoda-ollie-branco-480.webp 480w, /imagens/comoda-ollie-branco-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Cômoda sapateira Ollie branco" src="/imagens/comoda-ollie-branco.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/comoda-ollie-branco.html" data-open="comoda-ollie-branco">Cômoda sapateira Ollie</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 1.699,99</b></div><small class="inst">em até 8x de R$ 212,50 sem juros</small><div class="cash"><b>R$ 1.549,99</b> à vista no Pix ou dinheiro</div></div>
+          <small class="pick">Entrega e montagem grátis em Palmas</small>
+          <a class="btn" href="/p/comoda-ollie-branco.html" data-open="comoda-ollie-branco" aria-label="Comprar Cômoda sapateira Ollie">Comprar</a>
+        </div></article></div></div></section>
+
+  <section id="rooms" aria-labelledby="roomTitle"><div class="wide"><div class="sh"><h2 id="roomTitle">Monte o quarto do bebê peça por peça</h2></div>
+    <div class="rg"><div id="roomPhoto" data-h="1u3k4b7"><picture><source type="image/webp" srcset="/imagens/quarto-ollie-areia-480.webp 480w, /imagens/quarto-ollie-areia-900.webp 900w" sizes="(min-width:900px) 660px, 94vw"><img loading="lazy" decoding="async" width="900" height="621" alt="Quarto Ollie areia completo" src="/imagens/quarto-ollie-areia.jpg"></picture></div><div><div class="chips" id="roomModels" role="group" aria-label="Modelo" data-h="5pe50j"><button type="button" class="chip" data-room="quarto-ollie-areia" aria-pressed="true">Ollie</button><button type="button" class="chip" data-room="quarto-boom-classic-branco" aria-pressed="false">Boom</button><button type="button" class="chip" data-room="quarto-elfe-classic-areia" aria-pressed="false">Elfe</button><button type="button" class="chip" data-room="quarto-theo-areia" aria-pressed="false">Theo</button><button type="button" class="chip" data-room="quarto-lotus-areia" aria-pressed="false">Lotus</button><button type="button" class="chip" data-room="quarto-flip-areia" aria-pressed="false">Flip</button></div><div class="chips" id="roomColors" role="group" aria-label="Cor" data-h="1dxnzce"><button type="button" class="chip" data-room="quarto-ollie-areia" aria-pressed="true">Areia</button><button type="button" class="chip" data-room="quarto-ollie-branco" aria-pressed="false">Branco</button></div><ul id="roomPieces" data-h="a55qwy"><li><a href="/p/berco-ollie-areia.html" data-open="berco-ollie-areia" aria-label="Ver Berço Ollie areia"><picture><source type="image/webp" srcset="/imagens/berco-ollie-areia-480.webp 480w, /imagens/berco-ollie-areia-900.webp 900w" sizes="64px"><img loading="lazy" decoding="async" width="64" height="72" alt="Berço Ollie areia" src="/imagens/berco-ollie-areia.jpg"></picture><b>Berço</b><span class="pcp"><b>R$ 1.899,99</b><small>até 8x sem juros</small><small class="cash">R$ 1.749,99 à vista</small></span></a></li><li><a href="/p/comoda-ollie-areia.html" data-open="comoda-ollie-areia" aria-label="Ver Cômoda sapateira Ollie areia"><picture><source type="image/webp" srcset="/imagens/comoda-ollie-areia-480.webp 480w, /imagens/comoda-ollie-areia-900.webp 900w" sizes="64px"><img loading="lazy" decoding="async" width="64" height="72" alt="Cômoda sapateira Ollie areia" src="/imagens/comoda-ollie-areia.jpg"></picture><b>Cômoda sapateira</b><span class="pcp"><b>R$ 1.699,99</b><small>até 8x sem juros</small><small class="cash">R$ 1.549,99 à vista</small></span></a></li><li><a href="/p/roupeiro-ollie-areia.html" data-open="roupeiro-ollie-areia" aria-label="Ver Roupeiro Ollie areia"><picture><source type="image/webp" srcset="/imagens/roupeiro-ollie-areia-480.webp 480w, /imagens/roupeiro-ollie-areia-900.webp 900w" sizes="64px"><img loading="lazy" decoding="async" width="64" height="72" alt="Roupeiro Ollie areia" src="/imagens/roupeiro-ollie-areia.jpg"></picture><b>Roupeiro</b><span class="pcp"><b>R$ 2.899,99</b><small>até 8x sem juros</small><small class="cash">R$ 2.649,99 à vista</small></span></a></li></ul><p id="roomGo" data-h="hq089n"><a class="btn" href="/p/quarto-ollie-areia.html" data-open="quarto-ollie-areia">Escolher peças</a></p><p class="note"><b>Entrega e montagem grátis em Palmas</b> nas compras de móveis na João e Alice Kids. Objetos de decoração não inclusos.</p></div></div></div></section>
+
+  <section id="saidas" aria-labelledby="saiTitle"><div class="wide"><div class="sh"><h2 id="saiTitle">Saída de maternidade</h2><div class="chips" id="saiGen" role="group" aria-label="Mostrar" data-h="iykcyq"><button type="button" class="chip" data-gen="" aria-pressed="true">Todas</button><button type="button" class="chip" data-gen="menina" aria-pressed="false">Menina</button><button type="button" class="chip" data-gen="menino" aria-pressed="false">Menino</button></div></div><div class="rail" id="saiGrid" tabindex="0" aria-label="Saídas de maternidade" data-h="1lbuzgn"><article class="p">
+        <button type="button" class="fav " data-fav="saida-trico-gola-rendada-rosa-bebe" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-trico-gola-rendada-rosa-bebe.html" data-open="saida-trico-gola-rendada-rosa-bebe" aria-label="Ver Saída maternidade tricô gola rendada rosa bebê">
+          <picture><source type="image/webp" srcset="/imagens/saida-trico-gola-rendada-rosa-bebe-480.webp 480w, /imagens/saida-trico-gola-rendada-rosa-bebe-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade tricô gola rendada rosa bebê" src="/imagens/saida-trico-gola-rendada-rosa-bebe.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-trico-gola-rendada-rosa-bebe.html" data-open="saida-trico-gola-rendada-rosa-bebe">Saída maternidade tricô gola rendada rosa bebê</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 369,99</b></div></div>
+
+          <a class="btn" href="/p/saida-trico-gola-rendada-rosa-bebe.html" data-open="saida-trico-gola-rendada-rosa-bebe" aria-label="Comprar Saída maternidade tricô gola rendada rosa bebê">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-princesa-coral" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-princesa-coral.html" data-open="saida-princesa-coral" aria-label="Ver Saída maternidade Princesa">
+          <picture><source type="image/webp" srcset="/imagens/saida-princesa-coral-480.webp 480w, /imagens/saida-princesa-coral-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade princesa coral" src="/imagens/saida-princesa-coral.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-princesa-coral.html" data-open="saida-princesa-coral">Saída maternidade Princesa</a></h3>
+          <small class="ncolors">4 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-princesa-coral.html" data-open="saida-princesa-coral" aria-label="Comprar Saída maternidade Princesa">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-floral-rosa-goiaba" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-floral-rosa-goiaba.html" data-open="saida-floral-rosa-goiaba" aria-label="Ver Saída maternidade floral rosa goiaba">
+          <picture><source type="image/webp" srcset="/imagens/saida-floral-rosa-goiaba-480.webp 480w, /imagens/saida-floral-rosa-goiaba-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade floral rosa goiaba" src="/imagens/saida-floral-rosa-goiaba.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-floral-rosa-goiaba.html" data-open="saida-floral-rosa-goiaba">Saída maternidade floral rosa goiaba</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 299,99</b></div></div>
+
+          <a class="btn" href="/p/saida-floral-rosa-goiaba.html" data-open="saida-floral-rosa-goiaba" aria-label="Comprar Saída maternidade floral rosa goiaba">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-trico-perolas-rosa-chiclete" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-trico-perolas-rosa-chiclete.html" data-open="saida-trico-perolas-rosa-chiclete" aria-label="Ver Saída maternidade tricô pérolas rosa chiclete">
+          <picture><source type="image/webp" srcset="/imagens/saida-trico-perolas-rosa-chiclete-480.webp 480w, /imagens/saida-trico-perolas-rosa-chiclete-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade tricô pérolas rosa chiclete" src="/imagens/saida-trico-perolas-rosa-chiclete.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-trico-perolas-rosa-chiclete.html" data-open="saida-trico-perolas-rosa-chiclete">Saída maternidade tricô pérolas rosa chiclete</a></h3>
+
+          <div class="rf">Ref: 1843</div>
+
+          <div class="prices"><div class="pr"><b>R$ 279,99</b></div></div>
+
+          <a class="btn" href="/p/saida-trico-perolas-rosa-chiclete.html" data-open="saida-trico-perolas-rosa-chiclete" aria-label="Comprar Saída maternidade tricô pérolas rosa chiclete">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-principe-azul" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-principe-azul.html" data-open="saida-principe-azul" aria-label="Ver Saída maternidade Príncipe">
+          <picture><source type="image/webp" srcset="/imagens/saida-principe-azul-480.webp 480w, /imagens/saida-principe-azul-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade príncipe azul" src="/imagens/saida-principe-azul.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-principe-azul.html" data-open="saida-principe-azul">Saída maternidade Príncipe</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-principe-azul.html" data-open="saida-principe-azul" aria-label="Comprar Saída maternidade Príncipe">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-renda-rosa-antigo" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-renda-rosa-antigo.html" data-open="saida-renda-rosa-antigo" aria-label="Ver Saída maternidade renda Paraíso">
+          <picture><source type="image/webp" srcset="/imagens/saida-renda-rosa-antigo-480.webp 480w, /imagens/saida-renda-rosa-antigo-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade renda rosa antigo Paraíso" src="/imagens/saida-renda-rosa-antigo.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-renda-rosa-antigo.html" data-open="saida-renda-rosa-antigo">Saída maternidade renda Paraíso</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 319,99</b></div></div>
+
+          <a class="btn" href="/p/saida-renda-rosa-antigo.html" data-open="saida-renda-rosa-antigo" aria-label="Comprar Saída maternidade renda Paraíso">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-ursinho-rei-vermelha" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-ursinho-rei-vermelha.html" data-open="saida-ursinho-rei-vermelha" aria-label="Ver Saída maternidade ursinho com coroa vermelha">
+          <picture><source type="image/webp" srcset="/imagens/saida-ursinho-rei-vermelha-480.webp 480w, /imagens/saida-ursinho-rei-vermelha-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade ursinho com coroa vermelha, cor vermelho" src="/imagens/saida-ursinho-rei-vermelha.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-ursinho-rei-vermelha.html" data-open="saida-ursinho-rei-vermelha">Saída maternidade ursinho com coroa vermelha</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-ursinho-rei-vermelha.html" data-open="saida-ursinho-rei-vermelha" aria-label="Comprar Saída maternidade ursinho com coroa vermelha">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-trico-rosa-claro" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-trico-rosa-claro.html" data-open="saida-trico-rosa-claro" aria-label="Ver Saída maternidade tricô pontinhos rosa claro">
+          <picture><source type="image/webp" srcset="/imagens/saida-trico-rosa-claro-480.webp 480w, /imagens/saida-trico-rosa-claro-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade tricô pontinhos rosa claro" src="/imagens/saida-trico-rosa-claro.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-trico-rosa-claro.html" data-open="saida-trico-rosa-claro">Saída maternidade tricô pontinhos rosa claro</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 249,99</b></div></div>
+
+          <a class="btn" href="/p/saida-trico-rosa-claro.html" data-open="saida-trico-rosa-claro" aria-label="Comprar Saída maternidade tricô pontinhos rosa claro">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-floral-rosa" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-floral-rosa.html" data-open="saida-floral-rosa" aria-label="Ver Saída maternidade floral rosa Paraíso">
+          <picture><source type="image/webp" srcset="/imagens/saida-floral-rosa-480.webp 480w, /imagens/saida-floral-rosa-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade floral rosa Paraíso" src="/imagens/saida-floral-rosa.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-floral-rosa.html" data-open="saida-floral-rosa">Saída maternidade floral rosa Paraíso</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 279,99</b></div></div>
+
+          <a class="btn" href="/p/saida-floral-rosa.html" data-open="saida-floral-rosa" aria-label="Comprar Saída maternidade floral rosa Paraíso">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="xmxg48qgf" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/xmxg48qgf.html" data-open="xmxg48qgf" aria-label="Ver Saída maternidade">
+          <picture><source type="image/webp" srcset="/imagens/xmxg48qgf-480.webp 480w, /imagens/xmxg48qgf-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade" src="/imagens/xmxg48qgf.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/xmxg48qgf.html" data-open="xmxg48qgf">Saída maternidade</a></h3>
+
+          <div class="rf">Ref: 4</div>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/xmxg48qgf.html" data-open="xmxg48qgf" aria-label="Comprar Saída maternidade">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-barquinho-azul" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-barquinho-azul.html" data-open="saida-barquinho-azul" aria-label="Ver Saída maternidade barquinho azul Paraíso">
+          <picture><source type="image/webp" srcset="/imagens/saida-barquinho-azul-480.webp 480w, /imagens/saida-barquinho-azul-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade barquinho azul Paraíso, cor azul claro com marinho" src="/imagens/saida-barquinho-azul.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-barquinho-azul.html" data-open="saida-barquinho-azul">Saída maternidade barquinho azul Paraíso</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 289,99</b></div></div>
+
+          <a class="btn" href="/p/saida-barquinho-azul.html" data-open="saida-barquinho-azul" aria-label="Comprar Saída maternidade barquinho azul Paraíso">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-verde-agua" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-verde-agua.html" data-open="saida-verde-agua" aria-label="Ver Saída maternidade bordada verde água">
+          <picture><source type="image/webp" srcset="/imagens/saida-verde-agua-480.webp 480w, /imagens/saida-verde-agua-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade bordada verde água, cor verde água com branco" src="/imagens/saida-verde-agua.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-verde-agua.html" data-open="saida-verde-agua">Saída maternidade bordada verde água</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 299,99</b></div></div>
+
+          <a class="btn" href="/p/saida-verde-agua.html" data-open="saida-verde-agua" aria-label="Comprar Saída maternidade bordada verde água">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-coroas-vermelha" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-coroas-vermelha.html" data-open="saida-coroas-vermelha" aria-label="Ver Saída maternidade coroas vermelha">
+          <picture><source type="image/webp" srcset="/imagens/saida-coroas-vermelha-480.webp 480w, /imagens/saida-coroas-vermelha-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade coroas vermelha, cor vermelho" src="/imagens/saida-coroas-vermelha.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-coroas-vermelha.html" data-open="saida-coroas-vermelha">Saída maternidade coroas vermelha</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 299,99</b></div></div>
+
+          <a class="btn" href="/p/saida-coroas-vermelha.html" data-open="saida-coroas-vermelha" aria-label="Comprar Saída maternidade coroas vermelha">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-leaozinho-verde" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-leaozinho-verde.html" data-open="saida-leaozinho-verde" aria-label="Ver Saída maternidade leãozinho verde">
+          <picture><source type="image/webp" srcset="/imagens/saida-leaozinho-verde-480.webp 480w, /imagens/saida-leaozinho-verde-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade leãozinho verde" src="/imagens/saida-leaozinho-verde.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-leaozinho-verde.html" data-open="saida-leaozinho-verde">Saída maternidade leãozinho verde</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-leaozinho-verde.html" data-open="saida-leaozinho-verde" aria-label="Comprar Saída maternidade leãozinho verde">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-safari-verde" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-safari-verde.html" data-open="saida-safari-verde" aria-label="Ver Saída maternidade safári verde">
+          <picture><source type="image/webp" srcset="/imagens/saida-safari-verde-480.webp 480w, /imagens/saida-safari-verde-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade safári verde" src="/imagens/saida-safari-verde.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-safari-verde.html" data-open="saida-safari-verde">Saída maternidade safári verde</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-safari-verde.html" data-open="saida-safari-verde" aria-label="Comprar Saída maternidade safári verde">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-ursinha-pink" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-ursinha-pink.html" data-open="saida-ursinha-pink" aria-label="Ver Saída maternidade ursinha pink">
+          <picture><source type="image/webp" srcset="/imagens/saida-ursinha-pink-480.webp 480w, /imagens/saida-ursinha-pink-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade ursinha pink" src="/imagens/saida-ursinha-pink.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-ursinha-pink.html" data-open="saida-ursinha-pink">Saída maternidade ursinha pink</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-ursinha-pink.html" data-open="saida-ursinha-pink" aria-label="Comprar Saída maternidade ursinha pink">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-trico-trancas-azul-marinho" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-trico-trancas-azul-marinho.html" data-open="saida-trico-trancas-azul-marinho" aria-label="Ver Saída maternidade tricô tranças">
+          <picture><source type="image/webp" srcset="/imagens/saida-trico-trancas-azul-marinho-480.webp 480w, /imagens/saida-trico-trancas-azul-marinho-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade tricô tranças azul marinho" src="/imagens/saida-trico-trancas-azul-marinho.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-trico-trancas-azul-marinho.html" data-open="saida-trico-trancas-azul-marinho">Saída maternidade tricô tranças</a></h3>
+          <small class="ncolors">3 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 249,99</b></div></div>
+
+          <a class="btn" href="/p/saida-trico-trancas-azul-marinho.html" data-open="saida-trico-trancas-azul-marinho" aria-label="Comprar Saída maternidade tricô tranças">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-ursinho-balanco-rosa" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-ursinho-balanco-rosa.html" data-open="saida-ursinho-balanco-rosa" aria-label="Ver Saída maternidade ursinho no balanço rosa">
+          <picture><source type="image/webp" srcset="/imagens/saida-ursinho-balanco-rosa-480.webp 480w, /imagens/saida-ursinho-balanco-rosa-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade ursinho no balanço rosa" src="/imagens/saida-ursinho-balanco-rosa.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-ursinho-balanco-rosa.html" data-open="saida-ursinho-balanco-rosa">Saída maternidade ursinho no balanço rosa</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-ursinho-balanco-rosa.html" data-open="saida-ursinho-balanco-rosa" aria-label="Comprar Saída maternidade ursinho no balanço rosa">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-floral-vermelha" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-floral-vermelha.html" data-open="saida-floral-vermelha" aria-label="Ver Saída maternidade floral vermelha Paraíso">
+          <picture><source type="image/webp" srcset="/imagens/saida-floral-vermelha-480.webp 480w, /imagens/saida-floral-vermelha-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade floral vermelha Paraíso, cor vermelho" src="/imagens/saida-floral-vermelha.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-floral-vermelha.html" data-open="saida-floral-vermelha">Saída maternidade floral vermelha Paraíso</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 339,99</b></div></div>
+
+          <a class="btn" href="/p/saida-floral-vermelha.html" data-open="saida-floral-vermelha" aria-label="Comprar Saída maternidade floral vermelha Paraíso">Comprar</a>
+        </div></article></div></div></section>
 </div>
 
 <section id="todos"><div class="wide">
-  <div class="sh"><h2 id="ttl">Todos os produtos</h2><span class="count" id="num"></span><button type="button" class="favfilter" id="favFilter" aria-pressed="false"></button></div>
-  <div class="grid" id="grid" aria-live="polite">
-    <noscript><div class="empty">Para ver os produtos, ative o JavaScript do navegador ou chame a gente no WhatsApp: (63) 99934-1818.</div></noscript>
-  </div>
-  <button type="button" class="btn lt" id="more" hidden>Ver mais produtos</button>
+
+  <div class="sh"><h2 id="ttl" tabindex="-1">Todos os produtos</h2><span class="count" id="num">98 produtos</span><button type="button" class="favfilter" id="favFilter" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg><span>Favoritos</span></button></div>
+
+  <div class="grid" id="grid" aria-live="polite" data-h="14o9fx6"><article class="p">
+        <button type="button" class="fav " data-fav="buba-copo-com-alca-removivel-azul" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/buba-copo-com-alca-removivel-azul.html" data-open="buba-copo-com-alca-removivel-azul" aria-label="Ver Copo Buba com Alça Removível Azul">
+          <picture><source type="image/webp" srcset="/imagens/buba-copo-com-alca-removivel-azul-480.webp 480w, /imagens/buba-copo-com-alca-removivel-azul-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Copo Buba com Alça Removível Azul" src="/imagens/buba-copo-com-alca-removivel-azul.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/buba-copo-com-alca-removivel-azul.html" data-open="buba-copo-com-alca-removivel-azul">Copo Buba com Alça Removível Azul</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 44,99</b></div></div>
+
+          <a class="btn" href="/p/buba-copo-com-alca-removivel-azul.html" data-open="buba-copo-com-alca-removivel-azul" aria-label="Comprar Copo Buba com Alça Removível Azul">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-trico-gola-rendada-rosa-bebe" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-trico-gola-rendada-rosa-bebe.html" data-open="saida-trico-gola-rendada-rosa-bebe" aria-label="Ver Saída maternidade tricô gola rendada rosa bebê">
+          <picture><source type="image/webp" srcset="/imagens/saida-trico-gola-rendada-rosa-bebe-480.webp 480w, /imagens/saida-trico-gola-rendada-rosa-bebe-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade tricô gola rendada rosa bebê" src="/imagens/saida-trico-gola-rendada-rosa-bebe.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-trico-gola-rendada-rosa-bebe.html" data-open="saida-trico-gola-rendada-rosa-bebe">Saída maternidade tricô gola rendada rosa bebê</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 369,99</b></div></div>
+
+          <a class="btn" href="/p/saida-trico-gola-rendada-rosa-bebe.html" data-open="saida-trico-gola-rendada-rosa-bebe" aria-label="Comprar Saída maternidade tricô gola rendada rosa bebê">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="bolsa-borboleta-rosa" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/bolsa-borboleta-rosa.html" data-open="bolsa-borboleta-rosa" aria-label="Ver Kit bolsa maternidade borboleta">
+          <picture><source type="image/webp" srcset="/imagens/bolsa-borboleta-rosa-480.webp 480w, /imagens/bolsa-borboleta-rosa-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Kit bolsa maternidade borboleta rosa, cor bege com rosa" src="/imagens/bolsa-borboleta-rosa.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/bolsa-borboleta-rosa.html" data-open="bolsa-borboleta-rosa">Kit bolsa maternidade borboleta</a></h3>
+          <small class="ncolors">3 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 219,99</b></div></div>
+
+          <a class="btn" href="/p/bolsa-borboleta-rosa.html" data-open="bolsa-borboleta-rosa" aria-label="Comprar Kit bolsa maternidade borboleta">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="buba-garrafinha-animal-fun-girafa" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/buba-garrafinha-animal-fun-girafa.html" data-open="buba-garrafinha-animal-fun-girafa" aria-label="Ver Garrafinha Buba Animal Fun Girafa">
+          <picture><source type="image/webp" srcset="/imagens/buba-garrafinha-animal-fun-girafa-480.webp 480w, /imagens/buba-garrafinha-animal-fun-girafa-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Garrafinha Buba Animal Fun Girafa" src="/imagens/buba-garrafinha-animal-fun-girafa.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/buba-garrafinha-animal-fun-girafa.html" data-open="buba-garrafinha-animal-fun-girafa">Garrafinha Buba Animal Fun Girafa</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 54,99</b></div></div>
+
+          <a class="btn" href="/p/buba-garrafinha-animal-fun-girafa.html" data-open="buba-garrafinha-animal-fun-girafa" aria-label="Comprar Garrafinha Buba Animal Fun Girafa">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="berco-elfe-classic-rosa" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/berco-elfe-classic-rosa.html" data-open="berco-elfe-classic-rosa" aria-label="Ver Berço Noah (Elfe)">
+          <picture><source type="image/webp" srcset="/imagens/berco-elfe-classic-rosa-480.webp 480w, /imagens/berco-elfe-classic-rosa-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Berço Noah (Elfe) rosa" src="/imagens/berco-elfe-classic-rosa.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/berco-elfe-classic-rosa.html" data-open="berco-elfe-classic-rosa">Berço Noah (Elfe)</a></h3>
+          <small class="ncolors">3 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 1.359,99</b></div><small class="inst">em até 8x de R$ 170,00 sem juros</small><div class="cash"><b>R$ 1.264,00</b> à vista no Pix ou dinheiro</div></div>
+          <small class="pick">Entrega e montagem grátis em Palmas</small>
+          <a class="btn" href="/p/berco-elfe-classic-rosa.html" data-open="berco-elfe-classic-rosa" aria-label="Comprar Berço Noah (Elfe)">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-floral-rosa-goiaba" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-floral-rosa-goiaba.html" data-open="saida-floral-rosa-goiaba" aria-label="Ver Saída maternidade floral rosa goiaba">
+          <picture><source type="image/webp" srcset="/imagens/saida-floral-rosa-goiaba-480.webp 480w, /imagens/saida-floral-rosa-goiaba-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade floral rosa goiaba" src="/imagens/saida-floral-rosa-goiaba.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-floral-rosa-goiaba.html" data-open="saida-floral-rosa-goiaba">Saída maternidade floral rosa goiaba</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 299,99</b></div></div>
+
+          <a class="btn" href="/p/saida-floral-rosa-goiaba.html" data-open="saida-floral-rosa-goiaba" aria-label="Comprar Saída maternidade floral rosa goiaba">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="buba-mamadeira-easy-flow-elefante-120-ml-azul" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/buba-mamadeira-easy-flow-elefante-120-ml-azul.html" data-open="buba-mamadeira-easy-flow-elefante-120-ml-azul" aria-label="Ver Mamadeira Buba Easy Flow Elefante 120 ml">
+          <picture><source type="image/webp" srcset="/imagens/buba-mamadeira-easy-flow-elefante-120-ml-azul-480.webp 480w, /imagens/buba-mamadeira-easy-flow-elefante-120-ml-azul-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Mamadeira Buba Easy Flow Elefante 120 ml Azul" src="/imagens/buba-mamadeira-easy-flow-elefante-120-ml-azul.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/buba-mamadeira-easy-flow-elefante-120-ml-azul.html" data-open="buba-mamadeira-easy-flow-elefante-120-ml-azul">Mamadeira Buba Easy Flow Elefante 120 ml</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 34,99</b></div></div>
+
+          <a class="btn" href="/p/buba-mamadeira-easy-flow-elefante-120-ml-azul.html" data-open="buba-mamadeira-easy-flow-elefante-120-ml-azul" aria-label="Comprar Mamadeira Buba Easy Flow Elefante 120 ml">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="bolsa-leao-verde" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/bolsa-leao-verde.html" data-open="bolsa-leao-verde" aria-label="Ver Kit bolsa maternidade leãozinho">
+          <picture><source type="image/webp" srcset="/imagens/bolsa-leao-verde-480.webp 480w, /imagens/bolsa-leao-verde-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Kit bolsa maternidade leãozinho verde oliva, cor bege com verde oliva" src="/imagens/bolsa-leao-verde.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/bolsa-leao-verde.html" data-open="bolsa-leao-verde">Kit bolsa maternidade leãozinho</a></h3>
+          <small class="ncolors">2 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 219,99</b></div></div>
+
+          <a class="btn" href="/p/bolsa-leao-verde.html" data-open="bolsa-leao-verde" aria-label="Comprar Kit bolsa maternidade leãozinho">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-ursinho-rei-vermelha" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-ursinho-rei-vermelha.html" data-open="saida-ursinho-rei-vermelha" aria-label="Ver Saída maternidade ursinho com coroa vermelha">
+          <picture><source type="image/webp" srcset="/imagens/saida-ursinho-rei-vermelha-480.webp 480w, /imagens/saida-ursinho-rei-vermelha-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade ursinho com coroa vermelha, cor vermelho" src="/imagens/saida-ursinho-rei-vermelha.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-ursinho-rei-vermelha.html" data-open="saida-ursinho-rei-vermelha">Saída maternidade ursinho com coroa vermelha</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 149,99</b></div></div>
+
+          <a class="btn" href="/p/saida-ursinho-rei-vermelha.html" data-open="saida-ursinho-rei-vermelha" aria-label="Comprar Saída maternidade ursinho com coroa vermelha">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="buba-copo-em-silicone-com-alca-verde" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/buba-copo-em-silicone-com-alca-verde.html" data-open="buba-copo-em-silicone-com-alca-verde" aria-label="Ver Copo Buba em Silicone com Alça Verde">
+          <picture><source type="image/webp" srcset="/imagens/buba-copo-em-silicone-com-alca-verde-480.webp 480w, /imagens/buba-copo-em-silicone-com-alca-verde-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Copo Buba em Silicone com Alça Verde" src="/imagens/buba-copo-em-silicone-com-alca-verde.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/buba-copo-em-silicone-com-alca-verde.html" data-open="buba-copo-em-silicone-com-alca-verde">Copo Buba em Silicone com Alça Verde</a></h3>
+
+          <div class="prices"><div class="pr"><b>R$ 49,99</b></div></div>
+
+          <a class="btn" href="/p/buba-copo-em-silicone-com-alca-verde.html" data-open="buba-copo-em-silicone-com-alca-verde" aria-label="Comprar Copo Buba em Silicone com Alça Verde">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="bolsa-mochila-borboleta-coral" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/bolsa-mochila-borboleta-coral.html" data-open="bolsa-mochila-borboleta-coral" aria-label="Ver Kit mochila e bolsa maternidade borboleta">
+          <picture><source type="image/webp" srcset="/imagens/bolsa-mochila-borboleta-coral-480.webp 480w, /imagens/bolsa-mochila-borboleta-coral-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Kit mochila e bolsa maternidade borboleta coral, cor off-white com coral" src="/imagens/bolsa-mochila-borboleta-coral.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/bolsa-mochila-borboleta-coral.html" data-open="bolsa-mochila-borboleta-coral">Kit mochila e bolsa maternidade borboleta</a></h3>
+          <small class="ncolors">3 cores</small>
+
+          <div class="prices"><div class="pr"><b>R$ 299,99</b></div></div>
+
+          <a class="btn" href="/p/bolsa-mochila-borboleta-coral.html" data-open="bolsa-mochila-borboleta-coral" aria-label="Comprar Kit mochila e bolsa maternidade borboleta">Comprar</a>
+        </div></article><article class="p">
+        <button type="button" class="fav " data-fav="saida-trico-perolas-rosa-chiclete" aria-pressed="false" aria-label="Adicionar aos favoritos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h.1C11.1 6.1 12.5 5 14.5 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg></button>
+        <a class="ph" href="/p/saida-trico-perolas-rosa-chiclete.html" data-open="saida-trico-perolas-rosa-chiclete" aria-label="Ver Saída maternidade tricô pérolas rosa chiclete">
+          <picture><source type="image/webp" srcset="/imagens/saida-trico-perolas-rosa-chiclete-480.webp 480w, /imagens/saida-trico-perolas-rosa-chiclete-900.webp 900w" sizes="(min-width:900px) 290px, (min-width:640px) 33vw, 50vw"><img loading="lazy" decoding="async" width="480" height="600" alt="Saída maternidade tricô pérolas rosa chiclete" src="/imagens/saida-trico-perolas-rosa-chiclete.jpg"></picture>
+
+        </a>
+        <div class="in">
+          <h3 class="nm"><a class="linkbtn" href="/p/saida-trico-perolas-rosa-chiclete.html" data-open="saida-trico-perolas-rosa-chiclete">Saída maternidade tricô pérolas rosa chiclete</a></h3>
+
+          <div class="rf">Ref: 1843</div>
+
+          <div class="prices"><div class="pr"><b>R$ 279,99</b></div></div>
+
+          <a class="btn" href="/p/saida-trico-perolas-rosa-chiclete.html" data-open="saida-trico-perolas-rosa-chiclete" aria-label="Comprar Saída maternidade tricô pérolas rosa chiclete">Comprar</a>
+        </div></article></div>
+  <button type="button" class="btn lt" id="more">Ver mais produtos</button>
 </div></section>
 </main>
 
 <footer>
   <div class="wrap">
-    <picture><source type="image/webp" srcset="assets/rodape-800.webp 800w, assets/rodape-1600.webp 1600w" sizes="(min-width:1100px) 1068px, 100vw"><img class="fimg" loading="lazy" decoding="async" width="1600" height="488" alt="João e Alice Kids – loja de enxovais, roupas e acessórios infantis" src="assets/rodape.jpg"></picture>
-    <div class="fgrid" id="foot"></div>
-    <p class="fcopy" id="fcopy"></p>
+    <picture><source type="image/webp" srcset="/assets/rodape-800.webp 800w, /assets/rodape-1600.webp 1600w" sizes="(min-width:1100px) 1068px, 100vw"><img class="fimg" loading="lazy" decoding="async" width="1600" height="488" alt="João e Alice Kids – loja de enxovais, roupas e acessórios infantis" src="/assets/rodape.jpg"></picture>
+    <div class="fgrid" id="foot" data-h="t9bbj7"><section class="fc"><h3><span class="fi" aria-hidden="true">📍</span>Endereço</h3><a class="storeph" href="https://www.google.com/maps/search/?api=1&amp;query=Jo%C3%A3o%20e%20Alice%20Kids%20104%20Norte%2C%20Rua%20NE%201%2C%20LT%2011%2C%20Palmas%20%E2%80%93%20Tocantins" target="_blank" rel="noopener" aria-label="Ver a loja no mapa"><picture><source type="image/webp" srcset="/assets/loja-900.webp"><img src="/assets/loja.jpg" alt="Foto da loja João e Alice Kids" loading="lazy" decoding="async" width="900" height="563" onerror="this.closest('.storeph').hidden=true"></picture></a><p>104 Norte, Rua NE 1, LT 11, Palmas – Tocantins</p><iframe class="fmap" title="Mapa da loja João e Alice Kids" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=Jo%C3%A3o%20e%20Alice%20Kids%2C%20104%20Norte%2C%20Rua%20NE%201%2C%20LT%2011%2C%20Palmas%20%E2%80%93%20Tocantins&amp;z=16&amp;output=embed"></iframe><p class="fbtns"><a class="fl" href="https://www.google.com/maps/dir/?api=1&amp;destination=Jo%C3%A3o%20e%20Alice%20Kids%2C%20104%20Norte%2C%20Rua%20NE%201%2C%20LT%2011%2C%20Palmas%20%E2%80%93%20Tocantins" target="_blank" rel="noopener">Como chegar</a><a class="fl fl2" href="https://www.google.com/maps/search/?api=1&amp;query=Jo%C3%A3o%20e%20Alice%20Kids%20104%20Norte%2C%20Rua%20NE%201%2C%20LT%2011%2C%20Palmas%20%E2%80%93%20Tocantins" target="_blank" rel="noopener">Ver no Google Maps</a></p></section><section class="fc"><h3><span class="fi" aria-hidden="true">🕘</span>Horário de atendimento</h3><p>Seg a Sex, 8h às 18h30 · Sáb, 8h às 16h</p></section><section class="fc"><h3><span class="fi" aria-hidden="true">💬</span>Fale com a gente</h3><p class="ct sel"><a href="https://wa.me/5563999341818" target="_blank" rel="noopener" aria-label="WhatsApp VIULANE (63) 99934-1818"><img class="av" src="https://wyfkfqeyrddxuzdftqsu.supabase.co/storage/v1/object/public/produtos/vendedores/v1-1798723291670.jpg" alt="" width="40" height="40" loading="lazy" decoding="async"><span class="who"><b>VIULANE</b><span class="wn"><svg class="ic ic-wa " viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M12.04 2a9.9 9.9 0 0 0-8.47 15.04L2 22l5.1-1.34A9.9 9.9 0 1 0 12.04 2zm0 1.8a8.1 8.1 0 1 1-4.13 15.07l-.3-.18-3.02.8.81-2.94-.2-.31A8.1 8.1 0 0 1 12.04 3.8zM8.6 7.4c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.07 3.3 5.1 4.5 2.52 1 3.03.8 3.57.75.55-.05 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.43-.07-.12-.27-.2-.57-.35-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.5-.9-.8-1.5-1.78-1.67-2.08-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.65-1.62-.92-2.2-.22-.5-.45-.5-.65-.5z"/></svg>(63) 99934-1818</span></span></a></p><p class="ct sel"><a href="https://wa.me/5563984948431" target="_blank" rel="noopener" aria-label="WhatsApp NATALIA (63) 98494-8431"><img class="av" src="https://wyfkfqeyrddxuzdftqsu.supabase.co/storage/v1/object/public/produtos/vendedores/v2-1798466313897.jpg" alt="" width="40" height="40" loading="lazy" decoding="async"><span class="who"><b>NATALIA</b><span class="wn"><svg class="ic ic-wa " viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M12.04 2a9.9 9.9 0 0 0-8.47 15.04L2 22l5.1-1.34A9.9 9.9 0 1 0 12.04 2zm0 1.8a8.1 8.1 0 1 1-4.13 15.07l-.3-.18-3.02.8.81-2.94-.2-.31A8.1 8.1 0 0 1 12.04 3.8zM8.6 7.4c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.07 3.3 5.1 4.5 2.52 1 3.03.8 3.57.75.55-.05 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.43-.07-.12-.27-.2-.57-.35-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.5-.9-.8-1.5-1.78-1.67-2.08-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.65-1.62-.92-2.2-.22-.5-.45-.5-.65-.5z"/></svg>(63) 98494-8431</span></span></a></p></section><section class="fc"><h3><span class="fi" aria-hidden="true">🌐</span>Redes sociais</h3><p class="ct"><a href="https://instagram.com/joaoealicekids" target="_blank" rel="noopener" aria-label="Instagram @joaoealicekids"><svg class="ic ic-ig " viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2zm0 1.8A3.7 3.7 0 0 0 3.8 7.5v9a3.7 3.7 0 0 0 3.7 3.7h9a3.7 3.7 0 0 0 3.7-3.7v-9a3.7 3.7 0 0 0-3.7-3.7h-9zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 1.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM17.3 5.9a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z"/></svg><span>Instagram <small class="muted">@joaoealicekids</small></span></a></p><p class="ct"><a href="https://www.youtube.com/@Jo%C3%A3oeAliceKids" target="_blank" rel="noopener" aria-label="YouTube @JoãoeAliceKids"><svg class="ic ic-yt " viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.76-1.77C18.27 5 12 5 12 5s-6.27 0-7.84.43A2.5 2.5 0 0 0 2.4 7.2C2 8.78 2 12 2 12s0 3.22.4 4.8a2.5 2.5 0 0 0 1.76 1.77C5.73 19 12 19 12 19s6.27 0 7.84-.43a2.5 2.5 0 0 0 1.76-1.77C22 15.22 22 12 22 12s0-3.22-.4-4.8zM10 15V9l5.2 3L10 15z"/></svg><span>YouTube <small class="muted">@JoãoeAliceKids</small></span></a></p></section></div>
+    <p class="fcopy" id="fcopy" data-h="1c052nl">© 2026 João e Alice Kids · <a href="/privacidade.html">Política de privacidade</a></p>
   </div>
 </footer>
-<button type="button" class="btn wa" id="zap" data-talk aria-label="Chamar no WhatsApp"><span id="zapIc"></span><span class="tx">WhatsApp</span></button>
+<a class="btn wa" id="zap" href="/whatsapp/" data-talk aria-label="Chamar no WhatsApp"><span id="zapIc"><svg class="ic ic-wa " viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M12.04 2a9.9 9.9 0 0 0-8.47 15.04L2 22l5.1-1.34A9.9 9.9 0 1 0 12.04 2zm0 1.8a8.1 8.1 0 1 1-4.13 15.07l-.3-.18-3.02.8.81-2.94-.2-.31A8.1 8.1 0 0 1 12.04 3.8zM8.6 7.4c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.07 3.3 5.1 4.5 2.52 1 3.03.8 3.57.75.55-.05 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.43-.07-.12-.27-.2-.57-.35-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.5-.9-.8-1.5-1.78-1.67-2.08-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.65-1.62-.92-2.2-.22-.5-.45-.5-.65-.5z"/></svg></span><span class="tx">WhatsApp</span></a>
 
 <!-- Produto + cálculo de frete -->
 <dialog id="prodDlg" aria-label="Produto"></dialog>
@@ -110,7 +715,7 @@
 <!-- Carrinho -->
 <dialog id="cartDlg" aria-label="Seu pedido">
   <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
-  <h3><span id="cartTitleIc"></span>Seu pedido</h3>
+  <h3><span id="cartTitleIc"><svg class="ic ic-cart big" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" ><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.6 7.6-1.35 2.45A2 2 0 0 0 7 17h12v-2H7.42a.25.25 0 0 1-.22-.37L8.1 13h7.45a2 2 0 0 0 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1z"/></svg></span>Seu pedido</h3>
   <div id="cartLines"></div>
   <section class="shipbox" aria-labelledby="shipTitle">
     <h4 id="shipTitle">Calcular frete</h4>
@@ -163,7 +768,7 @@
       <div id="ckShip" class="shipres"></div>
     </div>
     <fieldset class="sellers" id="ckSellers" hidden><legend>Enviar o pedido para quem?</legend><div id="ckSellerList"></div></fieldset>
-    <p class="hint small">Usamos seus dados só para entregar o pedido e falar com você. Veja a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
+    <p class="hint small">Usamos seus dados só para entregar o pedido e falar com você. Veja a <a href="/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
     <p class="formerr" id="ckErr" role="alert" hidden></p>
     <div class="row">
       <button class="btn ghost" id="ckCancel" type="button">Voltar</button>
@@ -193,10 +798,10 @@
   <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
   <h3>Pedido criado!</h3>
   <p id="okText"></p>
-  <a class="btn wa" id="okWa" href="#" target="_blank" rel="noopener">Abrir WhatsApp e enviar o pedido</a>
+  <a class="btn wa" id="okWa" target="_blank" rel="noopener">Abrir WhatsApp e enviar o pedido</a>
   <div class="row"><button class="btn ghost" id="okClose" type="button">Fechar</button></div>
 </dialog>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="/js/app.js"></script>
 </body>
 </html>

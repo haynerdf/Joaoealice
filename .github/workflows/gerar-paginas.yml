@@ -1,0 +1,24 @@
+name: Gerar páginas do site
+on:
+  schedule: [{ cron: "*/30 * * * *" }]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["templates/**", "js/**", "scripts/gen-pages.mjs", "whatsapp/**", "privacidade.html"]
+permissions:
+  contents: write
+concurrency: { group: gerar-paginas, cancel-in-progress: false }
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/gen-pages.mjs
+      - name: Commit se mudou
+        run: |
+          git config user.name "share-pages-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A index.html 404.html categoria p sitemap.xml
+          git diff --cached --quiet || (git commit -m "Atualiza páginas do site [skip ci]" && git pull --rebase && git push)

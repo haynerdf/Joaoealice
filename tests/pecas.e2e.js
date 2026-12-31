@@ -1,10 +1,7 @@
 // Quarto com peças vendidas separadas, preço à vista e parcelas (rede simulada).
 const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..'), SB = 'https://wyfkfqeyrddxuzdftqsu.supabase.co';
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png' };
-const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
-  fs.readFile(path.join(ROOT, p), (e, d) => { s.writeHead(e ? 404 : 200, { 'Content-Type': mime[path.extname(p)] || 'application/octet-stream' }); s.end(e ? '' : d); }); }).listen(8767);
+const servePages = require('./pages');
+const SB = 'https://wyfkfqeyrddxuzdftqsu.supabase.co';
 const base = { ref: '', oldPrice: 0, cat: 'c2', sizes: '', colors: 'Branco', emoji: '', desc: '', featured: false, soldOut: false, pickupOnly: true, stock: null, price: 0, priceCash: 0, installments: 0, setId: '' };
 const prods = [
   { ...base, id: 'quarto-boom', name: 'QUARTO BOOM', img: 'imagens/quarto-boom-classic-branco.jpg' },
@@ -17,6 +14,9 @@ const prods = [
   { ...base, id: 'ninho-azul', name: 'NINHO AZUL', model: 'Ninho', colors: 'Azul', price: 219.99, cat: 'c4', pickupOnly: false, soldOut: true, img: 'imagens/ninho-marinho.jpg' },
   { ...base, id: 'ninho-verde', name: 'NINHO VERDE', model: 'Ninho', colors: 'Verde', price: 219.99, cat: 'c4', pickupOnly: false, img: 'imagens/ninho-verde.jpg' },
 ];
+const settings = [{ id: 1, name: 'João e Alice Kids', whats: '5563999341818' }];
+const cats = [{ id: 'c2', name: 'MOVEIS', order: 1, parent: null, pickupOnly: true }, { id: 'c3', name: 'POLTRONAS', order: 2, parent: null, pickupOnly: true }, { id: 'c4', name: 'NINHOS', order: 3, parent: null, pickupOnly: false }];
+const srv = servePages({ settings, categories: cats, products: prods }, 8767);
 let order = null, fail = 0; const errors = [];
 const t = (n, ok) => { console.log(`${ok ? 'OK  ' : 'FALHA'} ${n}`); if (!ok) fail++; };
 const norm = (s) => s.replace(/\u00a0/g, ' ');
@@ -27,8 +27,8 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
     const u = r.request().url(), body = r.request().postData();
     const ok = (d) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(d) });
     if (!u.startsWith(SB)) return r.fulfill({ status: 200, contentType: 'text/css', body: '' });
-    if (u.includes('/settings')) return ok([{ id: 1, name: 'João e Alice Kids', whats: '5563999341818' }]);
-    if (u.includes('/categories')) return ok([{ id: 'c2', name: 'MOVEIS', order: 1, parent: null, pickupOnly: true }, { id: 'c3', name: 'POLTRONAS', order: 2, parent: null, pickupOnly: true }, { id: 'c4', name: 'NINHOS', order: 3, parent: null, pickupOnly: false }]);
+    if (u.includes('/settings')) return ok(settings);
+    if (u.includes('/categories')) return ok(cats);
     if (u.includes('/products')) return ok(prods);
     if (u.includes('/functions/v1/checkout') && body) {
       order = JSON.parse(body); const items = order.items.map((i) => { const p = prods.find((x) => x.id === i.id); return { ...i, name: p.name, ref: '', price: p.price }; });
@@ -36,7 +36,7 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
     }
     return ok([]);
   });
-  await pg.goto('http://localhost:8767/'); await pg.waitForSelector('#grid .p');
+  await pg.goto('http://localhost:8767/'); await pg.waitForSelector('body[data-ready] #grid .p');
   t('vitrine mostra o quarto, e não as peças dele', (await pg.locator('#grid .p').count()) === 4 && !(await pg.textContent('#grid')).includes('Berço Boom'));
   t('peça de conjunto que não existe continua aparecendo', (await pg.textContent('#grid')).includes('Peça sem conjunto'));
   const card = norm(await pg.locator('#grid .p', { hasText: 'Quarto Boom' }).textContent());
@@ -46,7 +46,7 @@ const norm = (s) => s.replace(/\u00a0/g, ' ');
   await pg.click('#grid [data-open="ninho-rosa"] >> nth=0'); await pg.waitForSelector('.swatches');
   await pg.click('[data-sib="ninho-azul"]'); t('cor esgotada não pode ser comprada', await pg.isDisabled('#pdAdd'));
   await pg.click('[data-sib="ninho-verde"]');
-  t('trocar a cor troca a foto e o nome', (await pg.getAttribute('.pdimg img', 'src')) === 'imagens/ninho-verde.jpg' && (await pg.textContent('.pdhead h3')) === 'Ninho verde');
+  t('trocar a cor troca a foto e o nome', (await pg.getAttribute('.pdimg img', 'src')) === '/imagens/ninho-verde.jpg' && (await pg.textContent('.pdhead h3')) === 'Ninho verde');
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '-cor.png' });
   await pg.click('#pdAdd'); await pg.waitForSelector('#cartDlg[open]');
   t('carrinho leva a cor escolhida', (await pg.textContent('#cartLines')).includes('cor Verde'));

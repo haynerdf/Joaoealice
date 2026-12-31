@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<!-- Página gerada por scripts/gen-pages.mjs: para mudar, edite templates/ ou js/views.js, nunca este arquivo. -->
+<!-- Google tag (Google Analytics + Google Ads) -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KC83C5HC"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-307686290"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'AW-307686290');
+  // Contato pelo WhatsApp: Google Analytics + conversão "Clique no WhatsApp - Site" do Google Ads
+  function contatoWhatsApp(url) {
+    gtag('event', 'contato_whatsapp', { link_url: url, page_path: location.pathname });
+    gtag('event', 'conversion', { send_to: 'AW-307686290/aTEuCOGQsdkdEJLX25IB' });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="wa.me"], a[href*="whatsapp.com"]');
+    if (a) contatoWhatsApp(a.href);
+  }, true);
+</script>
+
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{{meta}}
+<meta name="theme-color" content="#c2257f">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/assets/fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://wyfkfqeyrddxuzdftqsu.supabase.co" crossorigin>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/loja.css">
+{{ld}}
+<script>
+  // Links antigos (/#/produto/ID) continuam valendo: vão para a página do produto.
+  var antigo = location.hash.match(/^#\/produto\/([\w-]+)$/);
+  if (antigo) location.replace('/p/' + antigo[1] + '.html');
+</script>
+</head>
+<body data-view="{{view}}" data-key="{{key}}">
+<button type="button" class="skip" data-to="{{skip}}">Ir para o conteúdo</button>
+<div id="notice"{{a:notice}}>{{notice}}</div>
+
+<header>
+  <div class="top wide">
+    <a class="lg" id="logoBtn" href="/" aria-label="Início"><picture><source type="image/webp" srcset="/assets/logo-116.webp"><img alt="João e Alice Kids" src="/assets/logo.png" width="72" height="58"></picture></a>
+    <input class="search" id="q" list="qlist" type="search" placeholder="Procurar" aria-label="Procurar produtos">
+    <button class="hbtn" id="meBtn" aria-label="Meus dados" hidden><span id="meBtnIc">{{ic:user}}</span><span class="tx">Meus dados</span></button>
+    <button class="hbtn" id="cartBtn" aria-label="Abrir pedido"><span id="cartBtnIc">{{ic:cart}}</span><span id="tot">R$ 0,00</span><span class="tx">Pedido</span><b id="cnt">0</b></button>
+    <nav id="nvd" aria-label="Departamentos"{{a:nvd}}>{{nvd}}</nav>
+  </div>
+</header>
+<datalist id="qlist"></datalist>
+
+<main>
+{{conteudo}}
+<section id="todos"{{a:todos}}><div class="wide">
+  {{crumbs}}
+  <div class="sh"><{{H}} id="ttl" tabindex="-1">{{ttl}}</{{H}}><span class="count" id="num"{{a:num}}>{{num}}</span><button type="button" class="favfilter" id="favFilter" aria-pressed="false">{{heart}}<span>Favoritos</span></button></div>
+  {{intro}}
+  <div class="grid" id="grid" aria-live="polite"{{a:grid}}>{{grid}}</div>
+  <button type="button" class="btn lt" id="more"{{a:more}}>Ver mais produtos</button>
+</div></section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <picture><source type="image/webp" srcset="/assets/rodape-800.webp 800w, /assets/rodape-1600.webp 1600w" sizes="(min-width:1100px) 1068px, 100vw"><img class="fimg" loading="lazy" decoding="async" width="1600" height="488" alt="João e Alice Kids – loja de enxovais, roupas e acessórios infantis" src="/assets/rodape.jpg"></picture>
+    <div class="fgrid" id="foot"{{a:foot}}>{{foot}}</div>
+    <p class="fcopy" id="fcopy"{{a:fcopy}}>{{fcopy}}</p>
+  </div>
+</footer>
+<a class="btn wa" id="zap" href="/whatsapp/" data-talk aria-label="Chamar no WhatsApp"><span id="zapIc">{{ic:wa}}</span><span class="tx">WhatsApp</span></a>
+
+<!-- Produto + cálculo de frete -->
+<dialog id="prodDlg" aria-label="Produto"></dialog>
+
+<!-- Carrinho -->
+<dialog id="cartDlg" aria-label="Seu pedido">
+  <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
+  <h3><span id="cartTitleIc">{{ic:cartBig}}</span>Seu pedido</h3>
+  <div id="cartLines"></div>
+  <section class="shipbox" aria-labelledby="shipTitle">
+    <h4 id="shipTitle">Calcular frete</h4>
+    <form class="cepform" id="cartCepForm" novalidate>
+      <input id="cartCep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" aria-label="CEP de entrega">
+      <button class="btn alt" type="submit">Calcular</button>
+    </form>
+    <a class="cephelp" href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener">Não sei meu CEP</a>
+    <div id="cartShip" class="shipres"></div>
+  </section>
+  <div class="sumrows">
+    <div><span>Produtos</span><span id="sumSub">R$ 0,00</span></div>
+    <div><span>Frete</span><span id="sumShip">—</span></div>
+    <div class="grand"><span>Total</span><span id="sumTotal">R$ 0,00</span></div>
+    <div class="cashrow" id="cashRow" hidden><span>À vista no Pix ou dinheiro</span><span id="sumCash">R$ 0,00</span></div>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="cartClose" type="button">Continuar comprando</button>
+    <button class="btn" id="goCheckout" type="button">Finalizar pedido</button>
+  </div>
+</dialog>
+
+<!-- Cadastro rápido do cliente (checkout) -->
+<dialog id="ckDlg" aria-label="Seus dados">
+  <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
+  <h3 id="ckTitle">Seus dados</h3>
+  <p class="hint" id="ckHint">Preencha uma vez; da próxima compra seus dados já aparecem aqui.</p>
+  <form id="ckForm" novalidate autocomplete="on">
+    <div class="modes" id="ckMode" role="radiogroup" aria-label="Como você quer receber">
+      <label class="mode on"><input type="radio" name="modo" value="entrega" checked><b>Receber em casa</b><small>Cadastro rápido</small></label>
+      <label class="mode"><input type="radio" name="modo" value="retirada"><b>Retirar na loja</b><small>Só nome e WhatsApp</small></label>
+    </div>
+    <div class="fg2">
+      <label class="f w">Nome completo<input name="nome" autocomplete="name" required></label>
+      <label class="f" data-full>CPF<input name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required></label>
+      <label class="f">WhatsApp / Telefone<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(63) 99999-9999" maxlength="15" required></label>
+      <label class="f w" data-full>E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label class="f" data-full>CEP<span class="cepwrap"><input name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" required><i class="spin" id="ckSpin" hidden aria-hidden="true"></i></span></label>
+      <label class="f" data-full>Número<input name="numero" autocomplete="off" required></label>
+      <label class="f w" data-full>Endereço<input name="endereco" autocomplete="address-line1" required></label>
+      <label class="f" data-full>Complemento<input name="complemento" autocomplete="address-line2" placeholder="Apto, bloco, casa..."></label>
+      <label class="f" data-full>Bairro<input name="bairro" required></label>
+      <label class="f" data-full>Cidade<input name="cidade" autocomplete="address-level2" required></label>
+      <label class="f" data-full>Estado<select name="uf" autocomplete="address-level1" required></select></label>
+    </div>
+    <div class="pickinfo" id="ckPick" hidden><p><b>Retirada na loja – grátis.</b> Não precisa de cadastro: avisamos pelo WhatsApp quando o pedido estiver pronto.</p><div id="ckUnits"></div><p class="muted small" id="ckPickOnly" hidden>Seu pedido tem itens que só podem ser retirados na loja.</p></div>
+    <div class="pickinfo" id="ckHome" hidden><p><b id="ckHomeT"></b> Não precisa de cadastro: combinamos o endereço e o dia pelo WhatsApp.</p></div>
+    <div id="ckShipWrap" class="shipbox">
+      <h4>Entrega</h4>
+      <div id="ckShip" class="shipres"></div>
+    </div>
+    <fieldset class="sellers" id="ckSellers" hidden><legend>Enviar o pedido para quem?</legend><div id="ckSellerList"></div></fieldset>
+    <p class="hint small">Usamos seus dados só para entregar o pedido e falar com você. Veja a <a href="/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
+    <p class="formerr" id="ckErr" role="alert" hidden></p>
+    <div class="row">
+      <button class="btn ghost" id="ckCancel" type="button">Voltar</button>
+      <button class="btn" id="ckSubmit" type="submit">Enviar pedido pelo WhatsApp</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Guia de medidas -->
+<dialog id="guideDlg" aria-label="Guia de medidas">
+  <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
+  <h3>Guia de medidas</h3>
+  <div class="tscroll"><table id="guideTable" class="gtable"></table></div>
+  <p class="hint small">Medidas de referência: pode haver pequena variação entre modelos. Em caso de dúvida, fale com a gente no WhatsApp.</p>
+</dialog>
+
+<!-- Sob consulta: escolher quem passa o preço -->
+<dialog id="consultDlg" aria-label="Consultar preço">
+  <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
+  <h3>Com quem você quer falar?</h3>
+  <p class="hint" id="consultHint"></p>
+  <div id="consultList" class="sellerlist"></div>
+</dialog>
+
+<!-- Pedido enviado -->
+<dialog id="okDlg" aria-label="Pedido criado">
+  <button class="xbtn xs" type="button" data-close aria-label="Fechar e voltar à loja">✕</button>
+  <h3>Pedido criado!</h3>
+  <p id="okText"></p>
+  <a class="btn wa" id="okWa" target="_blank" rel="noopener">Abrir WhatsApp e enviar o pedido</a>
+  <div class="row"><button class="btn ghost" id="okClose" type="button">Fechar</button></div>
+</dialog>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

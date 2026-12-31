@@ -87,7 +87,7 @@ Depois \xE9 s\xF3 enviar o comprovante por aqui \u{1F60A}`},l=()=>{s.textContent
         <span style="display:block;font-size:12px;color:#64748b">${a.ref?`C\xF3d. ${m(a.ref)} \xB7 `:""}${a.price>0?oe(a.price):"Consulte"}${a.sold_out?' \xB7 <b style="color:#dc2626">esgotado</b>':""}</span></span></button>`).join(""):'<div style="padding:20px;text-align:center;color:#94a3b8">Nenhum produto encontrado</div>'};bt().then(n=>{c=n,r()}).catch(()=>{s.innerHTML='<div style="padding:20px;text-align:center;color:#dc2626">N\xE3o foi poss\xEDvel abrir o cat\xE1logo do site</div>'}),o.oninput=r,setTimeout(()=>o.focus(),50),s.onclick=n=>{let i=n.target.closest("[data-id]");if(!i)return;let a=c.find(k=>k.id===i.dataset.id);if(!a)return;let d=_e(a.img),p=Array.isArray(a.sizes)&&a.sizes.length?`
 Tamanhos: ${a.sizes.join(", ")}`:"",u=a.price>0?`
 \u{1F4B0} ${oe(a.price)}${a.price_cash>0&&a.price_cash<a.price?` (${oe(a.price_cash)} no Pix)`:""}`:"",x=`*${a.name}*${u}${p}
-\u{1F517} ${Oe}#/produto/${encodeURIComponent(a.id)}`;t.body.innerHTML=`
+\u{1F517} ${Oe}p/${encodeURIComponent(a.id)}.html`;t.body.innerHTML=`
       ${d?`<img src="${m(d)}" alt="" style="width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#f8fafc;margin-bottom:10px">`:""}
       ${a.sold_out?'<div style="background:#fef2f2;color:#b91c1c;border-radius:10px;padding:8px;font-size:13px;margin-bottom:8px">\u26A0\uFE0F No site este produto est\xE1 como esgotado.</div>':""}
       <label style="font-size:13px;font-weight:600">Legenda</label>

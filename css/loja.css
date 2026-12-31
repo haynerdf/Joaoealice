@@ -6,7 +6,7 @@ body{overflow-x:clip}
 .wide{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
 main,header,dialog{font-weight:400;line-height:1.5}
 main *,header *{min-width:0}
-main h2{font-size:clamp(22px,3vw,32px);line-height:1.15}
+main h2,h1#ttl{margin:0;font-weight:600;font-size:clamp(22px,3vw,32px);line-height:1.15}
 main section{padding-block:clamp(28px,4vw,56px)}
 .sh{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-bottom:18px}
 .sh .chips,.sh .favfilter{margin-left:auto}
@@ -31,7 +31,7 @@ header{border-bottom-width:3px;box-shadow:none}
 #meBtnIc,#zapIc{display:flex}
 #nvd{grid-area:auto/1/auto/-1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-inline:-8px;position:relative;min-height:44px}
 #nvd::-webkit-scrollbar{display:none}
-#nvd .nv{flex:none;min-height:44px;border:0;background:none;padding:0 12px;font-weight:500;font-size:16px;letter-spacing:0;text-transform:none;border-radius:99px;color:var(--text)}
+#nvd .nv{flex:none;display:flex;align-items:center;text-decoration:none;min-height:44px;border:0;background:none;padding:0 12px;font-weight:500;font-size:16px;letter-spacing:0;text-transform:none;border-radius:99px;color:var(--text)}
 #nvd .nv:hover{color:var(--pink-d)}
 #nvd .nv[aria-current]{color:var(--pink-d);background:var(--ps);font-weight:600}
 
@@ -43,10 +43,10 @@ header{border-bottom-width:3px;box-shadow:none}
 .acts{display:flex;flex-wrap:wrap;gap:10px}
 main .cats{padding-bottom:8px}
 #cats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
-#cats button{border:0;background:none;padding:0;font-weight:600;line-height:1.25;text-align:center;align-self:start}
+#cats a{color:inherit;text-decoration:none;font-weight:600;line-height:1.25;text-align:center;align-self:start}
 #cats .cph{display:block;width:100%;max-width:170px;aspect-ratio:1;margin:0 auto 10px;border-radius:50%;overflow:hidden;border:4px solid var(--ps);background:var(--ps)}
-#cats button:nth-child(even) .cph{border-color:var(--bs)}
-#cats button:hover .cph{border-color:var(--pink)}
+#cats a:nth-child(even) .cph{border-color:var(--bs)}
+#cats a:hover .cph{border-color:var(--pink)}
 #cats img{display:block;width:100%;height:100%;object-fit:cover}
 #cats small{display:block;font-weight:400;color:var(--muted);font-size:14px}
 .rail{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(200px,23.5%,280px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px;scrollbar-width:thin}
@@ -56,9 +56,10 @@ main .cats{padding-bottom:8px}
 #roomPhoto img{display:block;width:100%;height:auto;aspect-ratio:1000/690;object-fit:cover;object-position:top;border-radius:20px}
 #roomColors:not(:empty){margin-top:8px}
 #roomPieces{list-style:none;margin:16px 0;padding:0}
-#roomPieces button{width:100%;display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:10px 0;border:0;border-top:1px solid #bfe3f3;background:none;text-align:left}
-#roomPieces button:hover>b{color:var(--pink-d)}
+#roomPieces a{width:100%;display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #bfe3f3;color:inherit;text-decoration:none}
+#roomPieces a:hover>b{color:var(--pink-d)}
 #roomPieces img{display:block;width:64px;height:72px;object-fit:cover;border-radius:10px}
+#roomGo{margin:0}#roomGo .btn{display:inline-flex}
 #roomPieces b{font-weight:600}
 .pcp{text-align:right;line-height:1.3}.pcp small{display:block;font-size:13px;color:var(--muted)}.pcp small.cash{color:var(--green)}
 .note{font-size:14px;color:var(--muted);margin:12px 0 0}
@@ -98,7 +99,7 @@ dialog#prodDlg{width:min(96vw,960px)}
 .pdimg{background:#f6f4f9}
 @media (min-width:760px){.pdimg{align-self:start;position:sticky;top:0}.pdimg img{height:auto;max-height:90vh;aspect-ratio:4/5}.pdhead{padding-right:52px}}
 .pdinfo{padding:22px 24px 24px;gap:12px}
-.pdinfo h3{font-size:clamp(22px,2.4vw,28px)}
+.pdinfo h1,.pdinfo h3{font-weight:600;line-height:1.25;font-size:clamp(22px,2.4vw,28px)}
 @media (max-width:759px){.pdhead{padding-right:0}}
 .pdhead .fav{width:44px;height:44px;color:var(--pink-d)}
 .pdinfo .desc{font-size:15px;margin:0}
@@ -127,7 +128,7 @@ label.f input,label.f select,label.f textarea{min-height:46px;border-radius:12px
 
 @media (max-width:900px){
   #cats{grid-auto-columns:92px;overflow-x:auto;gap:12px;padding-bottom:6px;scrollbar-width:none}
-  #cats button{font-size:14px}
+  #cats a{font-size:14px}
   .rg{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
@@ -153,10 +154,27 @@ label.f input,label.f select,label.f textarea{min-height:46px;border-radius:12px
 .ncolors{display:block;font-size:13px;color:var(--muted)}
 .optlabel small{font-weight:400;color:var(--muted)}
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
-.sw{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 4px 6px;border:2px solid var(--line);border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:12px;line-height:1.2;text-align:center;cursor:pointer}
+.sw{text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 4px 6px;border:2px solid var(--line);border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:12px;line-height:1.2;text-align:center;cursor:pointer}
 .sw img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:8px}
 .sw picture{width:100%}
 .sw span{overflow-wrap:anywhere}
 .sw small{font-size:11px;color:var(--muted)}
 .sw.out img{opacity:.45}
-.sw[aria-pressed="true"]{border-color:var(--pink-d);box-shadow:0 0 0 2px var(--pink-s);font-weight:600}
+.sw[aria-current]{border-color:var(--pink-d);box-shadow:0 0 0 2px var(--pink-s);font-weight:600}
+
+/* Páginas de produto e de categoria */
+main .crumbs{display:flex;flex-wrap:wrap;gap:4px 8px;padding:14px 0;font-size:14px;color:var(--muted)}
+.crumbs a{color:var(--pink-d)}
+#prodPage{background:#fff;border:1px solid var(--line);border-radius:20px}
+#prodPage .pdimg{border-radius:20px 20px 0 0;overflow:hidden}
+#prodPage .pdhead{padding-right:0}
+#prodPage .pdinfo section{padding-block:0}
+#prodPage .pdinfo .shipbox{padding-block:16px;margin:0}
+#prodPage .pdinfo h2{font-size:18px;margin:0 0 8px}
+@media (min-width:760px){#prodPage .pdimg{border-radius:20px 0 0 20px;top:120px}}
+#catIntro{margin:-8px 0 18px;color:var(--muted)}
+.pcmore{display:inline-block;padding:6px 0;font-size:14px;color:var(--pink-d)}
+.pdinfo .desc a{color:var(--pink-d)}
+#e404 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#ttl:focus,#todos:focus{outline:none}
+button.skip{border:0}

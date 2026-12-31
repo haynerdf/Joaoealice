@@ -986,7 +986,7 @@ function produto(o) {
     const img = absImg(p.img);
     const sizes = Array.isArray(p.sizes) && p.sizes.length ? `\nTamanhos: ${p.sizes.join(', ')}` : '';
     const preco = p.price > 0 ? `\n💰 ${brl(p.price)}${p.price_cash > 0 && p.price_cash < p.price ? ` (${brl(p.price_cash)} no Pix)` : ''}` : '';
-    const cap0 = `*${p.name}*${preco}${sizes}\n🔗 ${SITE}#/produto/${encodeURIComponent(p.id)}`;
+    const cap0 = `*${p.name}*${preco}${sizes}\n🔗 ${SITE}p/${encodeURIComponent(p.id)}.html`;
     s.body.innerHTML = `
       ${img ? `<img src="${esc(img)}" alt="" style="width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#f8fafc;margin-bottom:10px">` : ''}
       ${p.sold_out ? '<div style="background:#fef2f2;color:#b91c1c;border-radius:10px;padding:8px;font-size:13px;margin-bottom:8px">⚠️ No site este produto está como esgotado.</div>' : ''}

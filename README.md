@@ -1,10 +1,13 @@
 # João e Alice Kids — loja virtual
 
-Site estático (HTML + JavaScript puro, sem build) com back-end no Supabase.
+Site estático (HTML + JavaScript puro; as páginas são geradas prontas a partir do banco) com back-end no Supabase.
 Inclui **cadastro de clientes (checkout rápido)**, **cálculo de frete** e **pedido pelo WhatsApp**.
 
 ```
-index.html                       página única (vitrine, produto, carrinho, checkout)
+templates/                       modelos do início e da moldura das páginas (EDITE AQUI, não no index.html)
+js/views.js                      HTML da vitrine, do produto e dos dados para o Google (usado no servidor e no navegador)
+scripts/gen-pages.mjs            gera index.html, 404.html, categoria/, p/ e sitemap.xml a partir do banco
+index.html · categoria/ · p/     páginas geradas: não edite à mão
 css/style.css                    estilos (mobile-first)
 js/config.js                     URL e chave pública do Supabase
 js/utils.js                      máscaras, validação de CPF/CEP/e-mail/telefone, formatação
@@ -12,7 +15,7 @@ js/api.js                        acesso ao back-end, ViaCEP e BrasilAPI (reserva
 js/cart.js                       carrinho (guardado no navegador)
 js/shipping.js                   estado e interface do frete (carrinho, produto e checkout)
 js/checkout.js                   cadastro/edição do cliente + criação do pedido
-js/app.js                        vitrine, menu, página do produto, carrinho
+js/app.js                        liga busca, favoritos, janela do produto e carrinho
 imagens/                         fotos dos produtos (nome = id do produto)
 assets/                          logo e imagem do rodapé
 supabase/migrations/             001 base · 002 clientes/pedidos/frete · 003 dados iniciais
@@ -27,7 +30,9 @@ Os módulos JavaScript não abrem com duplo clique (`file://`). Use um servidor 
 npx serve .        # ou: python3 -m http.server 8000
 ```
 
-Em produção: GitHub Pages (Settings → Pages → branch `main`, pasta `/ (root)`).
+Em produção: Vercel, a partir do branch `main`.
+
+Para gerar as páginas de novo: `node scripts/gen-pages.mjs`. O GitHub Actions faz isso a cada 30 minutos e sempre que os modelos mudam no `main`.
 
 ## Fluxo
 
@@ -99,18 +104,18 @@ Se o preço de frete mudar entre a tela e o envio, o aviso "O frete foi atualiza
 
 ## SEO, desempenho e acessibilidade
 
-- Título, descrição, Open Graph, `canonical`, dados estruturados (`ClothingStore` no HTML e `Product` por produto aberto), `manifest`, favicon, `sitemap.xml` e `robots.txt`.
-- Link direto por produto: `.../#/produto/<id>` (abre a janela do produto e ajusta o título da aba).
+- Cada produto (`/p/<id>.html`) e cada categoria (`/categoria/<slug>.html`) tem página própria, com o conteúdo já no HTML, título, descrição, `canonical`, Open Graph e dados estruturados (`Product`, `BreadcrumbList`; `ClothingStore` no início, com endereço, horário e redes lidos da tabela `settings`).
+- Clicar num produto abre a janela sobre a vitrine e o endereço vira o da página dele. Links antigos `/#/produto/<id>` são levados para a página nova.
+- Os endereços de categoria (`slug` em `js/depts.js`) não devem mudar depois de publicados. Produto oculto no painel perde a página (404) na geração seguinte.
+- `tests/seo.test.mjs` confere títulos, `canonical`, links, sitemap, textos das fotos e páginas órfãs.
 - Fotos em WebP (480 e 900 px) com `srcset`; a primeira foto da vitrine tem `fetchpriority="high"`. Para uma foto nova `imagens/<id>.jpg`, gere também `imagens/<id>-480.webp` e `imagens/<id>-900.webp` (sem elas o site usa o JPG).
-- A vitrine abre a partir da cópia salva no navegador e se atualiza em seguida; há "esqueleto" de carregamento para evitar saltos de layout.
+- O navegador compara cada trecho com o que veio pronto (`data-h`) e só redesenha o que mudou, para a página não pular.
 - Contraste das cores de ação ajustado para 4,5:1 ou mais (`--pink-d` e `--blue-d`).
 - Produtos com preço 0 aparecem como "Sob consulta" com botão para o WhatsApp.
-- Se o site ganhar domínio próprio, troque o endereço em `js/config.js` (`SITE_URL`), em `index.html` (canonical, `og:`, JSON-LD), em `sitemap.xml` e `robots.txt`. Observação: o `robots.txt` só é lido pelos buscadores na raiz do domínio; no GitHub Pages de projeto envie o `sitemap.xml` pelo Google Search Console.
-- Os dados da loja no JSON-LD de `index.html` (endereço, horário, telefone) são fixos; atualize-os se mudarem no banco.
 
 ## Testes
 
-`npm i && npx playwright install chromium && npm test` roda 65 verificações com a rede simulada
+`npm i && npx playwright install chromium && npm test` roda as verificações com a rede simulada
 (vitrine, frete, cadastro, pedido, WhatsApp, link direto de produto e todas as telas do painel). Também roda no GitHub Actions a cada envio.
 
 ## Limitações conhecidas (leia antes de divulgar a loja)
@@ -118,5 +123,4 @@ Se o preço de frete mudar entre a tela e o envio, o aviso "O frete foi atualiza
 - **CPF cifrado em repouso** (migração `005`): chave no Supabase Vault, busca por duplicidade com HMAC, pedidos guardam só o CPF mascarado. Protege contra vazamento de backup/export e leitura pelo Table Editor; não protege contra quem tem acesso total ao projeto Supabase. A política de privacidade está em `privacidade.html` (revise com seu contador ou advogado).
 - **Sem pagamento online.** O pedido segue pelo WhatsApp.
 - Fotos excluídas ou trocadas pelo painel continuam no bucket (não são apagadas automaticamente).
-- **Sem pré-renderização por produto:** os buscadores veem a página inicial completa, mas os produtos são montados por JavaScript. Para ranquear produto a produto seria preciso gerar páginas estáticas.
 - Cadastro já existente (mesmo CPF) em outro aparelho não é alterado; o cliente é orientado a falar com a loja.
