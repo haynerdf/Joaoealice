@@ -52,7 +52,7 @@ async function evo(path: string, method = 'GET', body?: unknown) {
   return { ok: r.ok, status: r.status, data };
 }
 
-const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'CONNECTION_UPDATE', 'PRESENCE_UPDATE'];
+const WEBHOOK_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'CONNECTION_UPDATE'];
 
 /** Destino do envio: telefone real ou, se o cliente só tem LID (número oculto), "<lid>@lid". */
 async function destination(conversationId: string | undefined, phone: string) {
