@@ -30,7 +30,7 @@ function openConsult(id) {
   const p = products.find((x) => x.id === id); // sem produto = conversa geral com a loja
   const url = (v) => (p ? consultUrl(p, v) : `https://wa.me/${v.whats}`);
   const list = getSellers(settings);
-  if (!p && list.length === 1) { window.open(url(list[0]), "_blank", "noopener"); return; }
+  if (!p && list.length === 1) { window.contatoWhatsApp?.(url(list[0])); window.open(url(list[0]), "_blank", "noopener"); return; }
   $("#consultHint").textContent = p ? `Escolha quem vai te passar o preço de ${niceName(p.name)}.` : "Escolha uma pessoa da equipe para conversar no WhatsApp.";
   $("#consultList").innerHTML = list.map((v) => `<a class="seller" href="${esc(url(v))}" target="_blank" rel="noopener">${avatar(v, 52)}<span class="who"><b>${esc(v.name)}</b><small>${esc(fmtTel(v.whats))}</small></span><span class="go">${waIcon()}</span></a>`).join("");
   $("#consultDlg").showModal();

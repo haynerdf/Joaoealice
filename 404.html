@@ -1,14 +1,21 @@
 <!doctype html>
 <html lang="pt-BR"><head>
-<!-- Google tag (Google Analytics) -->
+<!-- Google tag (Google Analytics + Google Ads) -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KC83C5HC"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-307686290"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
+  gtag('config', 'AW-307686290');
+  // Contato pelo WhatsApp: Google Analytics + conversão "Clique no WhatsApp - Site" do Google Ads
+  function contatoWhatsApp(url) {
+    gtag('event', 'contato_whatsapp', { link_url: url, page_path: location.pathname });
+    gtag('event', 'conversion', { send_to: 'AW-307686290/aTEuCOGQsdkdEJLX25IB' });
+  }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href*="wa.me"], a[href*="whatsapp.com"]');
-    if (a) gtag('event', 'contato_whatsapp', { link_url: a.href, page_path: location.pathname });
+    if (a) contatoWhatsApp(a.href);
   }, true);
 </script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
