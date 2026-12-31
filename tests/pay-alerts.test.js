@@ -21,7 +21,8 @@ const crypto = globalThis.crypto ?? (globalThis.crypto = require('crypto').webcr
   assert.deepEqual((await call('daily', { 'x-cron-secret': 's3' }))[1], { due: 2, sent: 1 });
   assert.equal(subs.length, 1); // o celular que saiu é removido
   const lim = new Date(Date.now() + 3 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Araguaina' }); assert(filter.includes('paid_at=is.null&alerted_at=is.null&due_date=lte.' + lim));
-  const [, jwt] = pushes[0][1].Authorization.match(/^vapid t=(\S+), k=/), [h, p, s] = jwt.split('.');
+  const apple = pushes.find(([u]) => u.startsWith('https://web.push.apple.com')); // os avisos saem juntos: a ordem varia
+  const [, jwt] = apple[1].Authorization.match(/^vapid t=(\S+), k=/), [h, p, s] = jwt.split('.');
   const pk = await crypto.subtle.importKey('raw', Buffer.from(pub, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
   assert(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pk, Buffer.from(s, 'base64url'), Buffer.from(h + '.' + p))); assert.equal(JSON.parse(Buffer.from(p, 'base64url')).aud, 'https://web.push.apple.com');
   pushes = []; assert.deepEqual((await call('daily', { 'x-cron-secret': 's3' }))[1], { due: 0, sent: 0 }); assert.equal(pushes.length, 0); // avisa uma vez só
