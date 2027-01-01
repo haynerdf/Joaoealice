@@ -1,1 +1,4 @@
 node_modules/
+unitec-agente/*.exe
+unitec-agente/*.json
+unitec-agente/*.log

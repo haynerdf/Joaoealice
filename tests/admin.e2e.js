@@ -15,10 +15,11 @@ const db = {
             {id:'p2',name:'ROUPEIRO',ref:'',price:0,old_price:0,cat:'c2',sizes:'',emoji:'🧸',desc:'',featured:false,active:false,sold_out:false,img:'',weight_kg:45,height_cm:180,width_cm:100,length_cm:50}],
   orders:[{id:1001,customer_id:'u1',customer:{nome:'Maria Souza',whatsapp:'63999341818',email:'m@e.com',endereco:'Rua A',numero:'1',bairro:'Centro',cidade:'Palmas',uf:'TO',cep:'77006016',cpf_mask:'***.***.247-**'},items:[{id:'p1',name:'VESTIDO NATAL',size:'4',qty:2,price:89.99}],subtotal:179.98,shipping:{code:'motoboy',name:'Entrega local (motoboy)'},shipping_price:10,total:189.98,status:'novo',created_at:'2026-12-10T15:00:00Z'}],
   pricing_config:[{id:1,data:{}}], pricing_items:[], payables:[], push_subs:[],
+  unitec_items:[{code:'681',name:'MEIA BICHINHO',price:9.9,qty:5},{code:'70',name:'VEST NATAL TAM 2',price:89.99,qty:3},{code:'71',name:'VEST NATAL TAM 4',price:89.99,qty:0}], unitec_links:[], unitec_log:[],
   reviews:[{id:'r1',product_id:'p1',nome:'Maria S.',rating:5,comment:'Lindo!',approved:false,created_at:'2026-12-01T10:00:00Z'},{id:'r2',product_id:'p1',nome:'Joana',rating:2,comment:'',approved:true,created_at:'2026-11-30T10:00:00Z'}],
   customers:[{id:'u1',nome:'Maria Souza',email:'m@e.com',whatsapp:'63999341818',cep:'77006016',endereco:'Rua A',numero:'1',complemento:'',bairro:'Centro',cidade:'Palmas',uf:'TO',cpf_mask:'***.***.247-**',created_at:'2026-12-10T15:00:00Z'}],
 };
-let billSeq=0; const calls=[]; const errors=[]; let admin=false;
+let billSeq=0; const uni={mode:'observar',has_token:false,blocked:'',last_seen_at:'2027-01-01T12:00:00Z',last_full_at:'2027-01-01T12:00:00Z',now:'2027-01-01T12:01:00Z'}; const calls=[]; const errors=[]; let admin=false;
 (async()=>{
   const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:390,height:844}}); const pg=await ctx.newPage();
   pg.on('pageerror',e=>errors.push('pageerror: '+e.message)); pg.on('console',m=>{ if(m.type()==='error') errors.push('console: '+m.text()); });
@@ -34,11 +35,15 @@ let billSeq=0; const calls=[]; const errors=[]; let admin=false;
     if(p==='/rest/v1/rpc/is_admin') return send(admin);
     if(p==='/rest/v1/rpc/claim_admin'){ if(pd.p_code==='AAAA-BBBB-CCCC'){ admin=true; return send(true);} return send({message:'Código inválido'},400); }
     if(p==='/rest/v1/rpc/admin_customer_cpf') return send('52998224725');
+    if(p==='/rest/v1/rpc/unitec_status') return send(uni);
+    if(p==='/rest/v1/rpc/unitec_new_token'){ uni.has_token=true; return send('abc123'); }
+    if(p==='/rest/v1/rpc/unitec_set_mode'){ uni.mode=pd.p_mode; uni.blocked=''; return send(1); }
+    if(p==='/rest/v1/rpc/unitec_preview') return send([...new Set(db.unitec_links.map(l=>l.product_id))].map(id=>{ const l=db.unitec_links.filter(x=>x.product_id===id); const ready=l.length>1; return {product_id:id,ready,reason:ready?'':'Falta ligar o tamanho 4',stock:3,sizes_out:ready?'4':''}; }));
     if(p.startsWith('/storage/v1/object/produtos/')) return send({Key:p});
     const t=p.replace('/rest/v1/','');
     if(db[t]){
       if(m==='GET'){ let rows=db[t]; const pa=u.searchParams.get('paid_at'), dd=u.searchParams.get('due_date'); if(pa) rows=rows.filter(x=>(pa==='is.null')===!x.paid_at); if(dd) rows=rows.filter(x=>x.due_date<=dd.slice(4)); const id=u.searchParams.get('id'); if(id?.startsWith('eq.')) rows=rows.filter(x=>String(x.id)===id.slice(3)); return send(rows); }
-      if(m==='POST'){ const add=[].concat(pd); if(t==='payables'){ const nw=add.filter(x=>!x.nfe_key||!db.payables.some(y=>y.nfe_key===x.nfe_key&&y.doc===x.doc)); nw.forEach(x=>{x.id='c'+(++billSeq); x.paid_at=null;}); db.payables.push(...nw); return send(nw,201); } if(t==='pricing_items') add.forEach((x,k)=>{x.id='h'+(db[t].length+k); x.created_at='2026-12-20T10:00:00Z';}); db[t].push(...add); return send(add,201); }
+      if(m==='POST'){ const add=[].concat(pd); if(t==='payables'){ const nw=add.filter(x=>!x.nfe_key||!db.payables.some(y=>y.nfe_key===x.nfe_key&&y.doc===x.doc)); nw.forEach(x=>{x.id='c'+(++billSeq); x.paid_at=null;}); db.payables.push(...nw); return send(nw,201); } if(t==='unitec_links') add.forEach(x=>{x.id=++billSeq;}); if(t==='pricing_items') add.forEach((x,k)=>{x.id='h'+(db[t].length+k); x.created_at='2026-12-20T10:00:00Z';}); db[t].push(...add); return send(add,201); }
       if(m==='PATCH'){ const id=u.searchParams.get('id').slice(3); const row=db[t].find(x=>String(x.id)===id); if(!row) return send([]); Object.assign(row,pd); return send([row]); }
       if(m==='DELETE'){ const id=u.searchParams.get('id').slice(3); const i=db[t].findIndex(x=>String(x.id)===id); if(i<0) return send([]); const [x]=db[t].splice(i,1); return send([x]); }
     }
@@ -194,6 +199,25 @@ let billSeq=0; const calls=[]; const errors=[]; let admin=false;
   await pg.locator('#pyList [data-del]').first().click(); await pg.waitForFunction(()=>document.querySelectorAll('#pyList .item').length===2); t('contas: excluir', db.payables.length===2);
   await pg.goto('http://localhost:8766/precos/#contas'); await pg.reload(); await pg.waitForSelector('#pyList .item'); t('contas: notificação abre direto nas contas', true);
   await pg.goto('http://localhost:8766/admin.html');
+
+  // Unitec
+  await pg.click('[data-t=unitec]'); await pg.waitForSelector('#uSt');
+  t('unitec: conectado e só observando', (await pg.textContent('#uSt')).includes('conectado') && (await pg.textContent('#uSt')).includes('Só observando'));
+  await pg.click('#uKey'); await pg.waitForSelector('#uTok:not([hidden])'); t('unitec: gera a chave', (await pg.textContent('#uTok')).includes('abc123'));
+  await pg.click('[data-link=p1]'); await pg.waitForSelector('#uRes [data-add]');
+  t('unitec: sugere pelo nome abreviado', await pg.getAttribute('#uRes [data-add]','data-add')==='70' && await pg.locator('#uRes [data-add="681"]').count()===0);
+  t('unitec: já propõe o primeiro tamanho', await pg.inputValue('#uSize')==='2');
+  await pg.screenshot({path:'/tmp/jea-shot-unitec-ligar.png'});
+  await pg.click('#uRes [data-add="70"]'); await pg.waitForSelector('[data-rm]');
+  t('unitec: grava código e tamanho', JSON.stringify(db.unitec_links.map(l=>[l.product_id,l.size,l.code]))==='[["p1","2","70"]]' && await pg.inputValue('#uSize')==='4');
+  t('unitec: avisa o tamanho que falta', (await pg.textContent('#pane')).includes('Atenção (1)'));
+  await pg.fill('#uFind','71'); await pg.click('#uRes [data-add="71"]'); await pg.waitForFunction(()=>document.querySelectorAll('[data-rm]').length===2);
+  await pg.click('#uClose'); await pg.click('[data-f=ligados]'); t('unitec: compara site e Unitec', (await pg.textContent('#pane')).includes('Unitec: 3 · esgotado: 4'));
+  t('unitec: cabe na tela do celular', await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await pg.screenshot({path:'/tmp/jea-shot-unitec.png',fullPage:true});
+  await pg.click('#uOn'); await pg.waitForSelector('#uOff'); t('unitec: liga a sincronia', uni.mode==='ativo');
+  uni.blocked='20 de 30 produtos zerariam de uma vez.'; await pg.click('[data-t=pedidos]'); await pg.click('[data-t=unitec]'); await pg.waitForSelector('#uFree');
+  await pg.click('#uFree'); await pg.waitForSelector('#uFree',{state:'detached'}); t('unitec: trava de segurança é liberada por uma pessoa', uni.blocked==='');
 
   // Sessão
   await pg.screenshot({path:'/tmp/jea-shot-admin.png'});
