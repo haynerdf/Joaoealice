@@ -98,7 +98,7 @@ function open(p) {
   dlg.innerHTML = `<h3>${esc(p.name)}</h3><p class="muted">${p.price > 0 ? money(p.price) : "Sob consulta"}${p.colors ? " · " + esc(p.colors.replace(/:#[0-9a-f]+/gi, "")) : ""}</p>
     ${ls.map((l) => `<div class="item"><div class="txt"><b>Cód. ${esc(l.code)}${l.size ? ` · tamanho ${esc(l.size)}` : ""}</b><small>${esc(items.find((i) => i.code === l.code)?.name ?? "Não encontrado no Unitec")}</small></div><div class="go"><button class="btn sm ghost" type="button" data-rm="${l.id}">Desligar</button></div></div>`).join("")}
     ${sizes.length ? `<label class="f">Este código vale para<select id="uSize"><option value="">O produto inteiro</option>${sizes.map((s) => `<option${s === next && !ls.some((l) => !l.size) ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></label>` : ""}
-    <label class="f">Código da etiqueta ou nome no Unitec<input type="search" id="uFind" autocomplete="off"></label>
+    <label class="f" style="margin:12px 0">Código da etiqueta ou nome no Unitec<input type="search" id="uFind" autocomplete="off"></label>
     <div id="uRes"></div><div class="row"><button class="btn ghost" type="button" id="uClose">Fechar</button></div>`;
   const res = $("#uRes", dlg);
   const show = () => {
