@@ -1,0 +1,21 @@
+name: Verificação da sincronia Unitec
+on:
+  push: { paths: ["unitec-agente/**", "supabase/migrations/**", "tests/sql/**"] }
+  pull_request: { paths: ["unitec-agente/**", "supabase/migrations/**", "tests/sql/**"] }
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.3
+        env: { MYSQL_ALLOW_EMPTY_PASSWORD: "1" }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping" --health-interval 5s --health-retries 20
+    env: { UNITEC_TEST_DB: "127.0.0.1:3306" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.22", cache: false }
+      - run: go vet ./... && go test ./... && GOOS=windows go build -o /tmp/unitec-agente.exe .
+        working-directory: unitec-agente
+      - run: bash tests/sql/run.sh
