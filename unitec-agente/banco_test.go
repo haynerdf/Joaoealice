@@ -17,7 +17,7 @@ func TestPodeGravar(t *testing.T) {
 		"GRANT ALL PRIVILEGES ON *.* TO `root`@`localhost`":                 true,
 		"GRANT SELECT ON *.* TO `l`@`%` WITH GRANT OPTION":                  true,
 		"GRANT SELECT, INSERT ON `test`.* TO PUBLIC":                        false,
-		"GRANT SELECT, INSERT ON `test\\\\_%`.* TO PUBLIC":                  false,
+		"GRANT SELECT, INSERT ON `test\\_%`.* TO PUBLIC":                    false,
 		"GRANT SELECT, INSERT ON `bd_banco`.* TO PUBLIC":                    true,
 		"GRANT `gerente` TO `l`@`%`":                                        true,
 	} {
