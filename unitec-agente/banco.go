@@ -197,14 +197,17 @@ func (b *bancoSource) Read() ([]Item, error) {
 
 func configurarBanco(c *Config) error {
 	c.Fonte = "banco"
-	def := func(q, d string) string {
+	def := func(q, atual, d string) string {
+		if atual != "" {
+			d = atual
+		}
 		if s := ask(fmt.Sprintf("%s (Enter = %s):", q, d)); s != "" {
 			return s
 		}
 		return d
 	}
-	c.BancoEndereco = def("Endereço do banco", "127.0.0.1:3306")
-	c.Banco = def("Nome do banco", "bd_banco")
+	c.BancoEndereco = def("Endereço do banco", c.BancoEndereco, "127.0.0.1:3306")
+	c.Banco = def("Nome do banco", c.Banco, "bd_banco")
 	c.BancoUsuario = ask("Usuário do banco:")
 	c.BancoSenha = askSecret("Senha do banco (não aparece enquanto digita):")
 	b := &bancoSource{cfg: c}
