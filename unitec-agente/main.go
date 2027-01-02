@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/term"
 )
 
 const (
@@ -23,15 +25,19 @@ const (
 )
 
 type Config struct {
-	Fonte     string `json:"fonte"` // "api" (servidor do Unitec) ou "arquivo" (relatório CSV)
-	URL       string `json:"url,omitempty"`
-	Aparelho  string `json:"aparelho,omitempty"`
-	Sessao    string `json:"sessao,omitempty"`
-	Arquivo   string `json:"arquivo,omitempty"`
-	Chave     string `json:"chave"` // chave de conexão gerada no painel, aba Unitec
-	Segundos  int    `json:"segundos"`
-	Site      string `json:"site,omitempty"` // só para teste
-	configDir string
+	Fonte         string `json:"fonte"` // "banco" (MariaDB do UniCheff), "api" (servidor do Unitec) ou "arquivo" (CSV)
+	URL           string `json:"url,omitempty"`
+	Aparelho      string `json:"aparelho,omitempty"`
+	Sessao        string `json:"sessao,omitempty"`
+	Arquivo       string `json:"arquivo,omitempty"`
+	BancoEndereco string `json:"banco_endereco,omitempty"`
+	Banco         string `json:"banco,omitempty"`
+	BancoUsuario  string `json:"banco_usuario,omitempty"`
+	BancoSenha    string `json:"banco_senha,omitempty"`
+	Chave         string `json:"chave"` // chave de conexão gerada no painel, aba Unitec
+	Segundos      int    `json:"segundos"`
+	Site          string `json:"site,omitempty"` // só para teste
+	configDir     string
 }
 
 func dir() string {
@@ -79,6 +85,13 @@ func (c *Config) save(path string) error {
 	}
 	b, _ := json.MarshalIndent(s, "", "  ")
 	tmp := path + ".tmp"
+	os.Remove(tmp)
+	if err := os.WriteFile(tmp, nil, 0o600); err != nil {
+		return err
+	}
+	if err := trancar(tmp); err != nil { // antes de escrever: o arquivo guarda senha
+		return err
+	}
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
@@ -89,6 +102,8 @@ func (c *Config) source() (Source, error) {
 	switch c.Fonte {
 	case "api":
 		return &apiSource{cfg: c}, nil
+	case "banco":
+		return &bancoSource{cfg: c}, nil
 	case "arquivo":
 		return fileSource(c.Arquivo), nil
 	}
@@ -105,6 +120,19 @@ func ask(q string) string {
 		os.Exit(1)
 	}
 	return strings.TrimSpace(s)
+}
+
+func askSecret(q string) string {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return ask(q)
+	}
+	fmt.Print(q + " ")
+	b, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Println()
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 func newID() string {
@@ -172,11 +200,11 @@ func menu(path string) {
 }
 
 func configurar(path string) error {
-	c := &Config{Segundos: 60, Site: siteURL}
+	c := &Config{Segundos: 60, Site: siteURL, configDir: filepath.Dir(path)}
 	if old, err := load(path); err == nil {
 		c = old
 	}
-	switch ask("De onde ler? 1 = servidor do Unitec, 2 = relatório salvo em arquivo (CSV):") {
+	switch ask("De onde ler? 1 = servidor do Unitec, 2 = relatório salvo em arquivo (CSV), 3 = banco do UniCheff:") {
 	case "1":
 		c.Fonte = "api"
 		a := &apiSource{cfg: c}
@@ -207,12 +235,16 @@ func configurar(path string) error {
 				return 0, fmt.Errorf("opção inválida")
 			}
 			return opts[n-1].ID, nil
-		}, func() string { return ask("Senha desse usuário (aparece na tela; não fica gravada):") }); err != nil {
+		}, func() string { return askSecret("Senha desse usuário (não aparece e não fica gravada):") }); err != nil {
 			return err
 		}
 	case "2":
 		c.Fonte = "arquivo"
 		c.Arquivo = strings.Trim(ask("Caminho completo do arquivo:"), `"`)
+	case "3":
+		if err := configurarBanco(c); err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("opção inválida")
 	}
@@ -223,6 +255,12 @@ func configurar(path string) error {
 		return err
 	}
 	fmt.Println("Configuração salva.")
+	if c.Fonte == "banco" {
+		if _, err := (&bancoSource{cfg: c}).consulta(); err != nil {
+			fmt.Println("Próximo passo:", err)
+			return nil
+		}
+	}
 	return testar(path)
 }
 

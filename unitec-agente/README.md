@@ -23,8 +23,9 @@ Configuração, chaves e registro ficam em `C:\ProgramData\EstoqueUnitec`. Nunca
 
 ## Fontes de leitura
 
+- **Banco do UniCheff** (`banco.go`): é o sistema que a loja usa (Unitech Sistemas, MariaDB 10.3 no próprio computador). Use um usuário **só de leitura**, criado pela Unitech. Ao configurar, o programa salva em `mapa-do-banco.txt` só os nomes de tabelas e colunas; com eles se escreve `consulta.sql`, um `SELECT` que devolve `codigo, descricao, preco, estoque`. Toda leitura é em transação só de leitura e é cortada depois de 15 segundos. A senha é digitada no computador da loja.
 - **Servidor do Unitec** (`api.go`): as mesmas consultas que o aplicativo Unitec Vendas Internas faz na rede da loja (porta 8765). Precisa autorizar o aparelho no Unitec.
 - **Arquivo CSV** (`arquivo.go`): relatório com as colunas Código e Estoque.
-- Outro banco (Firebird, SQL Server…): criar mais uma `Source` em `sync.go`, depois de ver o `diagnostico.txt` da loja.
+- Outro banco (Firebird, SQL Server…): criar mais uma `Source` em `sync.go`.
 
-Testes: `go test ./...` nesta pasta e `bash tests/sql/run.sh` na raiz. Gerar: `GOOS=windows GOARCH=amd64 go build -o unitec-agente.exe .`
+Testes: `go test ./...` nesta pasta (com `UNITEC_TEST_DB=127.0.0.1:3306`, também contra um MariaDB descartável, root sem senha) e `bash tests/sql/run.sh` na raiz. Gerar: `GOOS=windows GOARCH=amd64 go build -o unitec-agente.exe .`

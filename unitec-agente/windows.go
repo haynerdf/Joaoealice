@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -37,7 +38,7 @@ func diagnostico(out string) error {
 	for _, root := range roots() {
 		ents, _ := os.ReadDir(root)
 		for _, e := range ents {
-			if !e.IsDir() || !strings.Contains(strings.ToLower(e.Name()), "unitec") || filepath.Join(root, e.Name()) == filepath.Clean(out) {
+			if !e.IsDir() || !strings.Contains(strings.ToLower(e.Name()), "unitec") && !strings.Contains(strings.ToLower(e.Name()), "unicheff") || filepath.Join(root, e.Name()) == filepath.Clean(out) {
 				continue
 			}
 			base, n := filepath.Join(root, e.Name()), 0
@@ -149,5 +150,21 @@ func instalar() error {
 		}
 	}
 	fmt.Println("Pronto. Vai ligar sozinho com o computador. Para desligar: schtasks /Delete /TN \"" + taskName + "\"")
+	return nil
+}
+
+// trancar deixa o arquivo legível só para quem configurou, administradores, o Windows e a conta da tarefa.
+func trancar(f string) error {
+	if runtime.GOOS != "windows" {
+		return nil // já nasce 0600
+	}
+	u, err := user.Current()
+	if err != nil {
+		return err
+	}
+	b, err := exec.Command("icacls", f, "/inheritance:r", "/grant:r", "*"+u.Uid+":F", "*S-1-5-32-544:F", "*S-1-5-18:F", "*S-1-5-19:R").CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("não consegui proteger o arquivo de configuração: %s", strings.TrimSpace(string(b)))
+	}
 	return nil
 }
